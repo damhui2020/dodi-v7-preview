@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko" data-public-preview="true">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#faf7ed">
+  <meta name="description" content="그림 밖으로 나온 나의 친구. 내가 그린 친구를 현실 속에서 만나는 도디의 AR 모험.">
+  <title>DODI (도디) — 그림 밖으로 나온 나의 친구</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="drawing-space.css">
+  <link rel="stylesheet" href="dodi.css">
+  <link rel="stylesheet" href="adventure-book.css">
+</head>
+<body>
+
+<div id="app-container">
+  <svg class="dodi-symbols" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="dodi-wordmark" viewBox="0 0 410 140">
+      <path fill="currentColor" fill-rule="evenodd" d="M11 28Q10 13 27 12L47 12C88 12 111 33 113 67C116 104 94 127 52 128L28 128Q11 128 11 112ZM48 47L48 93L52 93C67 93 75 84 75 71C75 56 67 47 52 47ZM173 11C208 9 235 33 236 68C238 103 213 129 177 130C140 132 116 108 115 73C113 38 138 13 173 11ZM174 48C161 49 152 58 153 72C153 86 162 94 176 93C190 93 199 84 198 70C198 56 188 47 174 48ZM241 32Q240 16 256 14L276 12C317 8 344 30 346 65C349 101 325 126 285 128L260 130Q244 130 244 114ZM280 47L282 94L285 93C301 92 309 83 308 69C307 54 297 46 283 47Z"/>
+      <path fill="currentColor" d="M356 59Q356 43 375 43H387Q402 43 402 59L399 112Q398 128 382 129H371Q355 129 355 113Z M359 22C359 11 368 5 380 6C392 7 401 14 400 24C399 35 390 40 377 39C366 38 358 33 359 22Z"/>
+    </symbol>
+    <symbol id="dodi-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="dodi-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="dodi-pencil" viewBox="0 0 24 24"><path d="m4 20 4-1.2L19.4 8 16 4.8 5.1 16.1 4 20Zm10-13.2 3.3 3.1M4 20l15.7-.3"/></symbol>
+    <symbol id="dodi-spark" viewBox="0 0 24 24"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/></symbol>
+    <symbol id="dodi-hide" viewBox="0 0 24 24"><path d="M3 15h18M5 15v4h14v-4M7 15v-3a5 5 0 0 1 10 0v3m-7-4v1m4-1v1"/></symbol>
+    <symbol id="dodi-focus" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="dodi-play" viewBox="0 0 24 24"><path d="M12 21c-3-1.9-8-5.4-8-10a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 4.6-5 8.1-8 10Z"/></symbol>
+    <symbol id="dodi-album" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="8.5" r="1"/></symbol>
+    <symbol id="dodi-undo" viewBox="0 0 24 24"><path d="M8 5 3 10l5 5m-5-5h11a5 5 0 0 1 0 10"/></symbol>
+    <symbol id="dodi-trash" viewBox="0 0 24 24"><path d="M4 7h16m-13 0 1 13h8l1-13M9 7V4h6v3m-4 4v5m2-5v5"/></symbol>
+    <symbol id="dodi-erase" viewBox="0 0 24 24"><path d="m7 19-4-4a2 2 0 0 1 0-3l7-8a2 2 0 0 1 3 0l7 6a2 2 0 0 1 0 3l-6 6H7Zm0-10 9 8m-7 2h12"/></symbol>
+    <symbol id="dodi-swap" viewBox="0 0 24 24"><path d="M4 8h15l-4-4m5 12H5l4 4M19 8l-4 4M5 16l4-4"/></symbol>
+    <symbol id="dodi-camera" viewBox="0 0 24 24"><path d="M3 7.4 8 7l2-3 4 .1 2 3 4.8.2-.4 12.8L3 20Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="dodi-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="dodi-wave" viewBox="0 0 24 24"><path d="M7 13V7a1.4 1.4 0 0 1 2.8 0v3-5a1.4 1.4 0 0 1 2.8 0v5-3a1.4 1.4 0 0 1 2.8 0v5-2a1.4 1.4 0 0 1 2.8 0v4a6 6 0 0 1-11 3L4 13a1.4 1.4 0 0 1 2-2l1 2Zm13-6 2-2M3 6 1 4"/></symbol>
+    <symbol id="dodi-walk" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m8 13 2-5 4 1 2 4 4 1m-8-4-1 6-5 4m6-6 4 3 1 4"/></symbol>
+    <symbol id="dodi-jump" viewBox="0 0 24 24"><path d="M12 17V4m-5 5 5-5 5 5M5 21h14"/></symbol>
+    <symbol id="dodi-moon" viewBox="0 0 24 24"><path d="M20 15A8 8 0 1 1 10 4a7 7 0 0 0 10 11Z"/></symbol>
+    <symbol id="dodi-face" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 10h.01m8 0h.01m-8 4a4 4 0 0 0 8 0"/></symbol>
+  </svg>
+
+  <section id="dodi-home" class="dodi-home" aria-label="도디 홈" hidden>
+    <iframe id="dodi-v6-frame" class="dodi-v6-frame" title="도디 인트로와 공간 선택" data-src="DODI_intro_v7.html"></iframe>
+  </section>
+
+  <!-- =========================================
+       1단계: 드로잉 캔버스 화면
+       ========================================= -->
+  <section id="drawing-view" aria-label="도디 그림 작업실">
+    <!-- 헤더 -->
+    <header class="app-header">
+      <div class="app-title-group">
+        <button type="button" id="btn-dodi-home" class="dodi-signature" aria-label="도디 홈으로" title="처음으로"><svg aria-hidden="true"><use href="#dodi-wordmark"/></svg></button>
+        <div class="app-title-text">
+          <h1 tabindex="-1" id="dodi-draw-title">나만의 친구 그리기</h1>
+        </div>
+      </div>
+      <div class="header-actions">
+        <!-- 앨범 열기 버튼 -->
+        <button id="btn-drawing-album" class="btn-action btn-album-trigger" title="내 폴라로이드 앨범 보기">
+          <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-album"/></svg> <span class="control-label">앨범</span> <span class="album-badge" id="drawing-album-count">0</span>
+        </button>
+        <button id="btn-undo" class="btn-action" title="실행 취소">
+          <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-undo"/></svg> <span class="control-label">되돌리기</span>
+        </button>
+        <button id="btn-clear" class="btn-action" title="전체 지우기">
+          <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-trash"/></svg> <span class="control-label">지우기</span>
+        </button>
+        <button id="btn-complete" class="btn-complete" title="그림 완성하고 AR로 불러오기">
+          <span>그림 완성</span><svg class="dodi-icon" aria-hidden="true"><use href="#dodi-arrow"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 캔버스 그리기 영역 -->
+    <main class="canvas-workspace" id="canvas-container">
+      <div class="canvas-paper-hint"></div>
+      <div class="canvas-empty-guide" id="canvas-guide">
+        <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-pencil"/></svg>
+        <p>여기에 친구를 그려보세요.</p>
+      </div>
+
+      <!-- [요구사항 1] 그림 유형 자동 감지 및 의인화 수동 전환 뱃지 -->
+      <div class="drawing-type-selector" id="drawing-type-badge" title="클릭하여 의인화 모드를 전환할 수 있습니다">
+        <span class="type-icon" id="type-icon" aria-hidden="true"></span>
+        <span class="type-label" id="type-label">자동 감지 모드</span>
+        <button id="btn-toggle-drawing-type" class="btn-type-switch" title="사물 ↔ 동물/인물 전환">
+          전환
+        </button>
+      </div>
+
+      <canvas id="paintCanvas"></canvas>
+    </main>
+
+    <!-- 하단 툴바 -->
+    <footer class="drawing-toolbar">
+      <!-- 색상 팔레트 -->
+      <div class="palette-container" id="palette">
+        <button class="color-swatch active" data-color="#FF385C" style="--crayon: #FF385C;" title="딸기 레드"></button>
+        <button class="color-swatch" data-color="#FF922B" style="--crayon: #FF922B;" title="오렌지"></button>
+        <button class="color-swatch" data-color="#FCC419" style="--crayon: #FCC419;" title="바나나 옐로우"></button>
+        <button class="color-swatch" data-color="#51CF66" style="--crayon: #51CF66;" title="메론 그린"></button>
+        <button class="color-swatch" data-color="#20C997" style="--crayon: #20C997;" title="민트"></button>
+        <button class="color-swatch" data-color="#339AF0" style="--crayon: #339AF0;" title="하늘 블루"></button>
+        <button class="color-swatch" data-color="#845EF7" style="--crayon: #845EF7;" title="포도 퍼플"></button>
+        <button class="color-swatch" data-color="#F06595" style="--crayon: #F06595;" title="핑크"></button>
+        <button class="color-swatch" data-color="#864C38" style="--crayon: #864C38;" title="초코 브라운"></button>
+        <button class="color-swatch" data-color="#212529" style="--crayon: #212529;" title="먹색 블랙"></button>
+        <button class="color-swatch rainbow" data-color="rainbow" title="무지개 매직 펜"></button>
+      </div>
+
+      <!-- 브러시 크기 & 지우개 -->
+      <div class="tool-group">
+        <button class="size-btn" data-size="4" title="가는 펜">
+          <span class="size-indicator" style="width: 6px; height: 6px;"></span>
+        </button>
+        <button class="size-btn active" data-size="10" title="보통 펜">
+          <span class="size-indicator" style="width: 12px; height: 12px;"></span>
+        </button>
+        <button class="size-btn" data-size="20" title="굵은 붓">
+          <span class="size-indicator" style="width: 18px; height: 18px;"></span>
+        </button>
+        <button class="size-btn" data-size="34" title="넓은 마커">
+          <span class="size-indicator" style="width: 24px; height: 24px;"></span>
+        </button>
+        <button id="btn-eraser" class="tool-btn" title="지우개">
+          <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-erase"/></svg>
+        </button>
+      </div>
+    </footer>
+  </section>
+
+
+  <!-- =========================================
+       2 & 3단계: AR 탐험 시뮬레이터 뷰
+       ========================================= -->
+  <section id="ar-view" aria-label="도디 AR 탐험" data-phase="hide" inert>
+    <!-- 실제 카메라 비디오 피드 (iOS Safari 인라인 재생 속성 완벽 지원) -->
+    <video id="camera-feed" playsinline webkit-playsinline autoplay muted></video>
+
+    <!-- 가상 방 배경 (디테일한 어린이 놀이방 탐험 공간 & 파스텔 폼 매트) -->
+    <div id="virtual-room-bg" class="playroom-environment">
+      <!-- 벽면 영역 (차분한 파스텔 톤 & 장식) -->
+      <div class="room-wall">
+        <!-- 알록달록 삼각 플래그 가랜드 & 조명 -->
+        <div class="room-garland" id="item-garland" title="가랜드를 톡 건드려보세요!">
+          <div class="garland-rope"></div>
+          <div class="garland-flags">
+            <span class="garland-flag f-sage">▲</span>
+            <span class="garland-flag f-cream">▲</span>
+            <span class="garland-flag f-blush">▲</span>
+            <span class="garland-flag f-sky">▲</span>
+            <span class="garland-flag f-lavender">▲</span>
+            <span class="garland-flag f-yellow">▲</span>
+            <span class="garland-flag f-coral">▲</span>
+          </div>
+          <div class="garland-lights">
+            <span class="fairy-light l1"></span>
+            <span class="fairy-light l2"></span>
+            <span class="fairy-light l3"></span>
+            <span class="fairy-light l4"></span>
+          </div>
+        </div>
+
+        <!-- 감성 원목 액자 -->
+        <div class="room-wall-art" id="item-wall-art" title="예쁜 무지개 액자">
+          <span class="art-emoji">🌈</span>
+          <span class="art-label">MY ROOM</span>
+        </div>
+
+        <!-- 따스한 햇살 창문 -->
+        <div class="room-window" id="item-window" title="창문을 톡톡 두드려보세요!">
+          <div class="window-frame-cross"></div>
+          <div class="window-sky">
+            <span class="window-sun">☀️</span>
+            <span class="window-cloud c1">☁️</span>
+            <span class="window-cloud c2">☁️</span>
+          </div>
+        </div>
+
+        <!-- 벽면 몰딩 / 걸레받이 (원목 베이스보드) -->
+        <div class="room-baseboard"></div>
+      </div>
+
+      <!-- 질감이 살아있는 차분한 파스텔 폼 퍼즐 매트 바닥 -->
+      <div class="room-mat-floor" id="room-floor">
+        <!-- 퍼즐 폼 매트 타일 그리드 -->
+        <div class="foam-puzzle-grid">
+          <div class="foam-tile tile-sage"><span class="puzzle-tab right"></span><span class="puzzle-tab bottom"></span></div>
+          <div class="foam-tile tile-cream"><span class="puzzle-tab bottom"></span></div>
+          <div class="foam-tile tile-blush"><span class="puzzle-tab right"></span><span class="puzzle-tab bottom"></span></div>
+          <div class="foam-tile tile-sky"><span class="puzzle-tab bottom"></span></div>
+          <div class="foam-tile tile-butter"><span class="puzzle-tab right"></span></div>
+          <div class="foam-tile tile-lavender"></div>
+          <div class="foam-tile tile-sage"><span class="puzzle-tab right"></span></div>
+          <div class="foam-tile tile-cream"></div>
+        </div>
+        <!-- 폼 매트 미세 텍스처 (엠보싱 크로스해치/스티플 오버레이) -->
+        <div class="mat-texture-overlay"></div>
+        <div class="floor-ambient-shadow"></div>
+
+        <!-- [상호작용 사물 1] 미니 원목 장난감 블록 탑 -->
+        <div class="interactive-toy toy-blocks" id="toy-blocks" title="원목 블록 탑을 톡 쳐보세요!">
+          <div class="blocks-stack">
+            <div class="block-unit block-roof">▲</div>
+            <div class="block-unit block-coral">A</div>
+            <div class="block-unit block-yellow">B</div>
+            <div class="block-unit block-blue">C</div>
+          </div>
+          <div class="toy-shadow"></div>
+          <span class="toy-tooltip">블록 톡! 🪵</span>
+        </div>
+
+        <!-- [상호작용 사물 2] 폭신폭신 구름 & 별 쿠션 -->
+        <div class="interactive-toy toy-cushion" id="toy-cushion" title="폭신한 쿠션을 꾹 눌러보세요!">
+          <div class="cushion-cloud">
+            <div class="cushion-face">˘͈ ᵕ ˘͈</div>
+          </div>
+          <div class="cushion-star">⭐</div>
+          <div class="toy-shadow"></div>
+          <span class="toy-tooltip">말랑말랑~ ☁️</span>
+        </div>
+
+        <!-- [상호작용 사물 3] 장난감 미니 자동차 실루엣 -->
+        <div class="interactive-toy toy-car" id="toy-car" title="장난감 자동차를 출발시켜보세요!">
+          <div class="car-body-wrapper">
+            <div class="car-cabin"></div>
+            <div class="car-hood"></div>
+            <div class="car-wheel wheel-front"></div>
+            <div class="car-wheel wheel-rear"></div>
+            <span class="car-smoke">💨</span>
+          </div>
+          <div class="toy-shadow"></div>
+          <span class="toy-tooltip">부릉부릉! 🚗</span>
+        </div>
+
+        <!-- [상호작용 사물 4] 포근한 꼬마 곰돌이 인형 -->
+        <div class="interactive-toy toy-teddy" id="toy-teddy" title="곰돌이 인형을 안아주세요!">
+          <div class="teddy-plush">
+            <div class="teddy-ears"><span class="ear-l"></span><span class="ear-r"></span></div>
+            <div class="teddy-head">
+              <span class="teddy-eye l"></span>
+              <span class="teddy-muzzle">🐻</span>
+              <span class="teddy-eye r"></span>
+            </div>
+            <div class="teddy-bow">🎀</div>
+          </div>
+          <div class="toy-shadow"></div>
+          <span class="toy-tooltip">안녕! 🧸</span>
+        </div>
+
+        <!-- [상호작용 사물 5] 방긋 웃는 미니 초록 화분 -->
+        <div class="interactive-toy toy-plant" id="toy-plant" title="초록 화분을 톡 건드려보세요!">
+          <div class="plant-leaves">🪴</div>
+          <div class="toy-shadow"></div>
+          <span class="toy-tooltip">살랑살랑~ 🌿</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- AR 상단 상태 바 & 조작 -->
+    <header class="ar-header">
+      <div class="dodi-ar-heading">
+        <div class="dodi-ar-steps" aria-hidden="true">
+          <span data-stage="hide">친구가 숨어요</span>
+          <span data-stage="seek">친구를 찾아요</span>
+          <span data-stage="play">함께 탐험해요</span>
+        </div>
+        <div class="ar-badge" id="camera-status-badge">
+          <span class="status-dot"></span>
+          <span id="camera-status-text">카메라 준비 중</span>
+        </div>
+      </div>
+      <div class="ar-top-controls">
+        <!-- 전면/후면 카메라 빠른 전환 버튼 -->
+        <button id="btn-toggle-cam" class="ar-btn" title="전면/후면 카메라 전환">
+          <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-swap"/></svg> <span>카메라 전환</span>
+        </button>
+        <!-- AR 헤더 앨범 바로가기 버튼 -->
+        <button id="btn-ar-album" class="ar-btn" title="내 폴라로이드 앨범">
+          <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-album"/></svg> <span>앨범</span> <span class="album-badge" id="ar-album-count">0</span>
+        </button>
+        <button id="btn-switch-bg" class="ar-btn" title="배경 전환 (카메라 ↔ 방 시뮬레이터)">
+          <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-hide"/></svg> <span>배경 전환</span>
+        </button>
+        <button id="btn-back-drawing" class="ar-btn" title="드로잉 보드로 돌아가기">
+          <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-pencil"/></svg> <span>다시 그리기</span>
+        </button>
+      </div>
+    </header>
+    <div class="dodi-awaken" role="status"><svg class="dodi-icon" aria-hidden="true"><use href="#dodi-spark"/></svg><span>친구에게 생명을</span> 관절을 찾고 있어요.</div>
+
+    <!-- [신규] 영상통화 스타일 작은 전면 카메라 창 (Picture-in-Picture) -->
+    <div id="ar-pip-window" class="ar-pip-card" aria-label="영상통화 내 얼굴 창">
+      <div class="pip-header" id="pip-drag-handle" title="드래그해서 위치를 옮겨보세요!">
+        <div class="pip-title-group">
+          <span class="pip-live-dot" id="pip-live-dot"></span>
+          <span class="pip-title" id="pip-title-text">내 얼굴 (전면)</span>
+        </div>
+        <div class="pip-controls">
+          <button id="btn-pip-switch-cam" class="pip-icon-btn" title="전면/후면 카메라 전환"><svg class="dodi-icon" aria-hidden="true"><use href="#dodi-swap"/></svg></button>
+          <button id="btn-pip-minimize" class="pip-icon-btn" title="창 숨기기"><svg class="dodi-icon" aria-hidden="true"><use href="#dodi-close"/></svg></button>
+        </div>
+      </div>
+      <div class="pip-body">
+        <video id="pip-video" playsinline webkit-playsinline autoplay muted></video>
+        <!-- Safari 등 동시 카메라 미지원 환경 대체 안내 뷰 -->
+        <div id="pip-fallback-view" class="pip-fallback hidden">
+          <div class="pip-fallback-avatar">👦</div>
+          <p class="pip-fallback-status">전면 셀카 모드</p>
+          <button id="btn-pip-swap-now" class="btn-pip-swap-action">🔄 전면 카메라로 보기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 숨겨졌을 때 다시 열기 위한 플로팅 복원 버튼 -->
+    <button id="btn-pip-restore" class="btn-pip-restore hidden" title="영상통화 내 얼굴 창 열기">
+      <span class="pip-restore-icon">👤</span> 내 얼굴 창
+    </button>
+
+    <!-- 미니멀 감성 탐험 HUD -->
+    <div id="ar-explore-hud" class="ar-explore-hud hidden">
+      <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-focus"/></svg>
+      <span id="explore-hud-text" role="status">카메라에 주변 사물을 보여주세요.</span>
+    </div>
+
+    <!-- [신규] 실시간 손동작 AI 인식 HUD 뱃지 -->
+    <div id="gesture-hud-badge" class="gesture-hud-badge" aria-label="실시간 손동작 감지 상태">
+      <span class="gesture-icon" id="gesture-hud-icon">🖐️</span>
+      <span class="gesture-text" id="gesture-hud-text">손동작 AI 준비 중...</span>
+      <span class="gesture-pulse-ring"></span>
+    </div>
+
+    <!-- AR 무대 공간 (은은한 글리터 힌트 & 살아있는 캐릭터) -->
+    <div id="ar-stage">
+      <canvas id="reality-drawing" hidden aria-hidden="true"></canvas>
+      <div id="reality-selection" hidden>
+        <div class="reality-selection-tools"><p>사물을 터치하거나 테두리 바깥을 감싸도록 드래그해 보세요.</p>
+          <button id="btn-reality-close" class="ar-btn" type="button">취소</button></div>
+        <div id="reality-selection-box" hidden></div>
+      </div>
+
+      <!-- 실제 사물 표면에 깃든 불규칙한 미세 빛 입자 (JS에서 자연스럽게 배치) -->
+      <div id="ar-hint-glitter" class="surface-glitter-field hidden" title="반짝이는 곳을 살며시 터치해보세요!"></div>
+
+      <!-- 3.5초 Sticker Peel 등장 전용 캔버스 (하단→중단→상단 순차 분리) -->
+      <canvas id="peel-reveal-canvas" class="peel-reveal-canvas" style="display: none;"></canvas>
+
+      <!-- 마법 빛 팽창 링 (미사용 시 숨김 유지) -->
+      <div id="ar-bloom-halo" class="spawn-bloom-halo" style="display: none;"></div>
+
+      <!-- 의인화 캐릭터 (사물일 때만 팔다리/눈 부착, 동물/인물은 원형 유지) -->
+      <div id="ar-contact-shadow" hidden aria-hidden="true"></div>
+      <div id="ar-character" class="living-character" style="display: none;">
+        <div class="character-speech" id="character-speech">안녕! 난 네가 그린 친구야! ✨</div>
+        
+        <div class="character-body-wrapper" id="character-body-wrapper">
+          <!-- 사물 의인화: 왼쪽 팔 -->
+          <div class="character-limb arm-left" id="limb-arm-left">
+            <svg class="limb-shape" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M38 20 C28 16, 18 18, 12 24 C8 28, 4 28, 4 24 C4 18, 12 12, 22 10 C30 8, 38 12, 38 20 Z" fill="#FFFFFF" stroke="#2D3748" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="8" cy="22" r="6" fill="#FFFFFF" stroke="#2D3748" stroke-width="2"/>
+            </svg>
+          </div>
+
+          <!-- 그림 캐릭터 몸체 (사용자가 그린 사물/동물) -->
+          <img id="character-img" class="character-sprite" alt="살아 움직이는 그림 캐릭터">
+
+          <!-- 사물 의인화: 오른쪽 팔 -->
+          <div class="character-limb arm-right" id="limb-arm-right">
+            <svg class="limb-shape" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 22 C14 18, 22 14, 28 8 C32 4, 38 8, 36 14 C34 20, 26 26, 18 28 C10 30, 4 28, 4 22 Z" fill="#FFFFFF" stroke="#2D3748" stroke-width="2.5" stroke-linecap="round"/>
+              <circle cx="32" cy="10" r="6" fill="#FFFFFF" stroke="#2D3748" stroke-width="2"/>
+            </svg>
+          </div>
+
+          <!-- 사물 의인화: 왼쪽 다리 -->
+          <div class="character-limb leg-left" id="limb-leg-left">
+            <svg class="limb-shape" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="11" y="2" width="8" height="22" rx="4" fill="#2D3748"/>
+              <ellipse cx="14" cy="28" rx="12" ry="7" fill="#FF5A5F" stroke="#2D3748" stroke-width="2"/>
+              <ellipse cx="12" cy="26" rx="4" ry="2" fill="#FFFFFF" opacity="0.6"/>
+            </svg>
+          </div>
+
+          <!-- 사물 의인화: 오른쪽 다리 -->
+          <div class="character-limb leg-right" id="limb-leg-right">
+            <svg class="limb-shape" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="13" y="2" width="8" height="22" rx="4" fill="#2D3748"/>
+              <ellipse cx="18" cy="28" rx="12" ry="7" fill="#FF5A5F" stroke="#2D3748" stroke-width="2"/>
+              <ellipse cx="16" cy="26" rx="4" ry="2" fill="#FFFFFF" opacity="0.6"/>
+            </svg>
+          </div>
+
+          <!-- 의인화 얼굴 오버레이 (깜빡이는 눈 + 시선 + 자연스러운 입 + 발그레한 볼) -->
+          <div class="character-face-overlay" id="character-face">
+            <div class="blush-left"></div>
+            <div class="eye" id="eye-left"><span class="eye-pupil"></span></div>
+            <div class="eye" id="eye-right"><span class="eye-pupil"></span></div>
+            <div class="blush-right"></div>
+            <div class="character-mouth" id="character-mouth"></div>
+          </div>
+        </div>
+
+        <div class="character-shadow"></div>
+      </div>
+    </div>
+
+    <!-- [요구사항 2] AR 하단 액션 툴바: 손동작 직접 실행 & 스냅샷 셔터 버튼 -->
+    <button id="btn-adventure-write" class="ar-tool-btn book-ar-button" type="button">
+      <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-pencil"/></svg>
+      <span>그림일기 쓰기</span>
+    </button>
+    <button id="btn-reality-drawing" class="ar-tool-btn" type="button" aria-controls="reality-selection" aria-expanded="false" hidden disabled>
+      <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-pencil"/></svg><span>사물 그림화</span>
+    </button>
+    <footer class="ar-toolbar">
+      <button id="btn-action-wave" class="ar-tool-btn" title="손 흔들기 인사">
+        <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-wave"/></svg> <span>인사</span>
+      </button>
+      <button id="btn-action-walk" class="ar-tool-btn" title="걷기">
+        <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-walk"/></svg> <span>걷기</span>
+      </button>
+
+      <button id="btn-action-heart" class="ar-tool-btn" title="하트 뿅뿅 리액션">
+        <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-play"/></svg> <span>하트</span>
+      </button>
+
+      <!-- 감성적인 메인 스냅샷 셔터 버튼 -->
+      <button id="btn-take-photo" class="ar-photo-btn" aria-label="친구와 사진 찍기" title="친구와 사진 찍기">
+        <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-camera"/></svg>
+      </button>
+
+      <button id="btn-action-jump" class="ar-tool-btn" title="점프 리액션">
+        <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-jump"/></svg> <span>점프</span>
+      </button>
+
+      <button id="btn-action-sleep" class="ar-tool-btn" title="쿨쿨 잠자기 리액션">
+        <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-moon"/></svg> <span>잠자기</span>
+      </button>
+
+      <button id="btn-toggle-face" class="ar-tool-btn" title="의인화 및 표정 변경">
+        <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-face"/></svg> <span>표정</span>
+      </button>
+    </footer>
+  </section>
+
+  <!-- =========================================
+       [요구사항 3] 앱 내 폴라로이드 앨범 갤러리 모달
+       ========================================= -->
+  <div id="polaroid-album-modal" class="polaroid-modal-backdrop hidden" aria-label="폴라로이드 앨범">
+    <div class="polaroid-modal-window">
+      <!-- 앨범 헤더 -->
+      <div class="album-modal-header">
+        <div class="album-header-title">
+          <h2>사진 앨범</h2>
+        </div>
+        <div class="album-header-actions">
+          <button id="btn-clear-album" class="btn-album-action danger" title="모든 사진 지우기">전체 비우기</button>
+          <button id="btn-close-album" class="btn-album-close" title="닫기"><svg class="dodi-icon" aria-hidden="true"><use href="#dodi-close"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 앨범 본문 (폴라로이드 카드 그리드) -->
+      <div class="collection-tabs" aria-label="앨범 보기">
+        <button id="btn-album-drawings" class="btn-album-action">내 그림 공간</button>
+      </div>
+      <div class="album-cards-container" id="album-cards-grid">
+        <!-- JS로 동적 렌더링 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 폴라로이드 상세 확대 모달 -->
+  <div id="polaroid-preview-modal" class="polaroid-preview-backdrop hidden">
+    <div class="polaroid-preview-content">
+      <button id="btn-close-preview" class="btn-preview-close" aria-label="닫기"><svg class="dodi-icon" aria-hidden="true"><use href="#dodi-close"/></svg></button>
+      <div id="polaroid-preview-card" class="polaroid-card large">
+        <!-- JS 삽입 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 효과용 플래시 & 토스트 알림 -->
+  <div id="flash-overlay"></div>
+  <div id="toast" class="toast-msg">안내 메시지</div>
+
+</div>
+
+<dialog id="dodi-gallery" class="dodi-gallery" aria-labelledby="dodi-gallery-title">
+  <header>
+    <h2 id="dodi-gallery-title">우리들의 그림 전시관</h2>
+    <button type="button" id="btn-adventure-gallery" class="btn-album-action">나와 친구의 그림일기</button>
+    <form method="dialog"><button class="btn-album-action" autofocus>돌아가기</button></form>
+  </header>
+  <p id="dodi-gallery-status" role="status"></p>
+  <ul id="dodi-gallery-drawings" aria-label="저장된 그림"></ul>
+</dialog>
+<dialog id="dodi-gallery-picture" class="dodi-gallery-picture" aria-label="전시된 그림 크게 보기">
+  <form method="dialog"><button class="btn-album-action" autofocus>닫기</button></form>
+  <img alt="">
+</dialog>
+<dialog id="adventure-book" class="adventure-book" aria-label="나와 친구의 그림일기"></dialog>
+
+<section id="drawing-space" class="drawing-space" role="dialog" aria-modal="true" aria-labelledby="drawing-space-title" hidden>
+  <header class="drawing-space-header">
+    <div>
+      <h2 id="drawing-space-title">내 그림 공간</h2>
+      <p>친구를 톡 누르면 인사해요. 빈 곳을 누르면 걸어가고, 친구를 끌어서 옮길 수도 있어요.</p>
+    </div>
+    <button type="button" id="btn-close-drawing-space" class="btn-album-action">돌아가기</button>
+  </header>
+  <div id="drawing-space-stage" class="drawing-space-stage" aria-label="그림 친구들이 움직이는 공간">
+    <p id="drawing-space-status" class="drawing-space-status" role="status"></p>
+  </div>
+  <footer id="drawing-space-controls" class="drawing-space-controls">
+    <button type="button" class="btn-album-action" id="btn-collection-ar" disabled>AR에서 만나기</button>
+    <button type="button" class="btn-album-action danger" id="btn-collection-delete" disabled>선택한 친구 삭제</button>
+  </footer>
+</section>
+
+<!-- MediaPipe Hands 실시간 손동작 인식 라이브러리 (iPad Safari 호환) -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+
+<!-- 핵심 스크립트 연결 -->
+<script src="animated-character.js"></script>
+<script src="drawing-space.js"></script>
+<script src="ar-scene.js"></script>
+<script src="ar-space.js"></script>
+<script src="ar-object-exploration.js"></script>
+<script src="dodi-intro.js"></script>
+<script src="dodi-stroke-input.js"></script>
+<script src="adventure-ink.js"></script>
+<script src="adventure-photo.js"></script>
+<script src="adventure-book.js"></script>
+<script src="reality-drawing.js"></script>
+<script src="script.js"></script>
+
+</body>
+</html>

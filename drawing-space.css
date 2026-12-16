@@ -1,0 +1,207 @@
+.drawing-space[hidden] {
+  display: none;
+}
+
+.drawing-space {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  background: #fbf7ee;
+  color: #37334e;
+}
+
+.drawing-space-header,
+.drawing-space-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+  background: #fffaf1;
+}
+
+.drawing-space-header {
+  justify-content: space-between;
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+.drawing-space-header h2 { margin: 0 0 4px; }
+.drawing-space-header p { margin: 0; font-size: 0.88rem; }
+.drawing-space-controls { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.drawing-space button:disabled { opacity: 0.48; }
+
+.drawing-space-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  background:
+    radial-gradient(ellipse at 82% 72%, #e8dff8 0%, transparent 48%),
+    linear-gradient(150deg, #fff0d4, #dbf2ec);
+}
+
+.drawing-space-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.drawing-space-status:empty { display: none; }
+
+.drawing-space-actor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.drawing-space-actor:active { cursor: grabbing; }
+
+.drawing-space-actor[aria-pressed="true"] { z-index: 2; }
+
+.drawing-space-actor[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 25%;
+  width: 50%;
+  height: 5px;
+  border-radius: 50%;
+  background: #7467a9;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.drawing-space-art {
+  position: relative;
+  display: block;
+  width: 84px;
+  height: 84px;
+  transform: scaleX(var(--facing, 1));
+}
+
+.drawing-space-image {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 7px #42365333);
+  z-index: 1;
+}
+
+.drawing-space-actor.has-mesh .drawing-space-image,
+.drawing-space-actor.has-mesh .drawing-space-limbs { visibility: hidden; }
+
+.drawing-space-actor .animated-drawing-mesh {
+  filter: drop-shadow(0 5px 7px #42365333);
+}
+
+.drawing-space-limb,
+.drawing-space-limb > span {
+  position: absolute;
+  width: 6px;
+  height: 13px;
+  border-radius: 6px;
+  background: #55466c;
+  transform-origin: 50% 2px;
+  pointer-events: none;
+}
+
+.drawing-space-limb > span { top: 9px; left: 0; }
+.drawing-space-limb.arm-left { top: 58%; left: 4%; transform: rotate(24deg); }
+.drawing-space-limb.arm-right { top: 58%; right: 4%; transform: rotate(-24deg); }
+.drawing-space-limb.leg-left { top: 88%; left: 28%; }
+.drawing-space-limb.leg-right { top: 88%; right: 28%; }
+
+.drawing-space-actor[data-motion="walk"] .drawing-space-limb {
+  animation: space-step 0.55s ease-in-out infinite alternate;
+}
+
+.drawing-space-actor[data-motion="walk"] .drawing-space-limb:is(.leg-right, .arm-left),
+.drawing-space-actor[data-motion="walk"] .drawing-space-limb:is(.leg-left, .arm-right) > span {
+  animation-delay: -0.55s;
+}
+
+.drawing-space-actor[data-motion="walk"] .drawing-space-limb > span {
+  animation: space-knee 0.55s ease-in-out infinite alternate;
+}
+
+.drawing-space-actor[data-motion="wave"] .arm-right { transform: rotate(-133deg); }
+.drawing-space-actor[data-motion="wave"] .arm-right > span { animation: space-elbow 0.23s ease-in-out infinite alternate; }
+
+@keyframes space-step { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+@keyframes space-knee { from { transform: rotate(-35deg); } to { transform: rotate(6deg); } }
+@keyframes space-elbow { from { transform: rotate(-48deg); } to { transform: rotate(16deg); } }
+
+.drawing-space-stage.drawing-space-hideout {
+  background: #e8d8c1;
+}
+
+.drawing-space-backdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  pointer-events: none;
+  user-select: none;
+}
+
+.drawing-space-hideout .drawing-space-actor {
+  transform-origin: center bottom;
+  transform: translate(-50%, -100%) scale(var(--depth, 1));
+  z-index: calc(1 + var(--floor-order, 0));
+}
+
+.drawing-space-hideout .drawing-space-actor[aria-pressed="true"] {
+  z-index: calc(1 + var(--floor-order, 0));
+}
+
+.drawing-space-hideout .drawing-space-actor::before {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 14%;
+  right: 14%;
+  height: 12px;
+  border-radius: 50%;
+  background: #4d332d70;
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+.drawing-space-hideout .drawing-space-actor[aria-pressed="true"]::after {
+  top: calc(100% + 5px);
+  height: 4px;
+}
+
+.drawing-space-hideout :is(.drawing-space-image, .animated-drawing-mesh) {
+  filter: none;
+}
+
+.drawing-space-hideout .drawing-space-status:not(:empty) {
+  inset: auto 14px clamp(12px, 4dvh, 46px);
+  width: fit-content;
+  margin-inline: auto;
+  z-index: 102;
+  border: 1px solid #b69b81;
+  border-radius: 14px;
+  color: #392b27;
+  background: #fff8ea;
+}

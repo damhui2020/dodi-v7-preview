@@ -1,0 +1,2637 @@
+:root {
+  --primary-color: #FF5A5F;
+  --primary-hover: #FF385C;
+  --accent-gold: #FFD166;
+  --accent-green: #06D6A0;
+  --accent-blue: #118AB2;
+  --accent-purple: #8338EC;
+  --ui-glass: rgba(255, 255, 255, 0.88);
+  --ui-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "NanumSquareRound", "Apple SD Gothic Neo", sans-serif;
+  --font-memo: "Comic Sans MS", "Nanum Pen Script", "Apple SD Gothic Neo", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #F8F9FA;
+  font-family: var(--font-family);
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+#app-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* =========================================
+   1단계: 드로잉 캔버스 화면
+   ========================================= */
+#drawing-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 20%, #FFFDF9 0%, #F0F4F8 100%);
+  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1), transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 10;
+}
+
+#drawing-view.hidden {
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+}
+
+.app-header {
+  padding: env(safe-area-inset-top, 16px) 24px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 2;
+}
+
+.app-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-logo {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, #FF6B6B, #FFA07A);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 4px 12px rgba(255, 107, 107, 0.35);
+}
+
+.app-title-text h1 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #2D3748;
+  letter-spacing: -0.5px;
+}
+
+.app-title-text p {
+  font-size: 0.82rem;
+  color: #718096;
+  font-weight: 500;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-action {
+  background: #FFFFFF;
+  border: 2px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #4A5568;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+  transition: all 0.15s ease;
+}
+
+.btn-action:active {
+  transform: scale(0.96);
+  background: #EDF2F7;
+}
+
+/* 앨범 뱃지 카운터 */
+.album-badge {
+  background: var(--primary-color);
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 10px;
+  margin-left: 2px;
+}
+
+.btn-complete {
+  background: linear-gradient(135deg, #FF5A5F, #FF385C);
+  border: none;
+  color: #FFFFFF;
+  padding: 12px 22px;
+  border-radius: 16px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  box-shadow: 0 6px 20px rgba(255, 56, 92, 0.4);
+  cursor: pointer;
+  animation: pulse-glow 2.4s infinite ease-in-out;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+}
+
+.btn-complete:active {
+  transform: scale(0.94);
+  box-shadow: 0 2px 10px rgba(255, 56, 92, 0.3);
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 6px 20px rgba(255, 56, 92, 0.4); transform: scale(1); }
+  50% { box-shadow: 0 8px 28px rgba(255, 56, 92, 0.65); transform: scale(1.03); }
+}
+
+.canvas-workspace {
+  flex: 1;
+  margin: 8px 20px 14px;
+  position: relative;
+  border-radius: 28px;
+  background: #FFFFFF;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.08), 0 0 0 4px #FFFFFF, 0 0 0 6px #E2E8F0;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#paintCanvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.canvas-paper-hint {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  opacity: 0.25;
+  background-image: radial-gradient(#CBD5E0 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+}
+
+.canvas-empty-guide {
+  position: absolute;
+  pointer-events: none;
+  text-align: center;
+  color: #A0AEC0;
+  transition: opacity 0.3s ease;
+}
+
+.canvas-empty-guide .icon {
+  font-size: 3rem;
+  margin-bottom: 8px;
+  display: block;
+  animation: float-soft 3s infinite ease-in-out;
+}
+
+.canvas-empty-guide p {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #718096;
+}
+
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* =========================================
+   [요구사항 1] 그림 유형 자동 감지 및 의인화 전환 뱃지
+   ========================================= */
+.drawing-type-selector {
+  position: absolute;
+  bottom: 14px;
+  right: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid #CBD5E0;
+  border-radius: 22px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #2D3748;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  z-index: 5;
+  transition: all 0.2s ease;
+}
+
+.drawing-type-selector.object-mode {
+  border-color: #FF922B;
+  background: #FFF9DB;
+  color: #D9480F;
+}
+
+.drawing-type-selector.creature-mode {
+  border-color: #20C997;
+  background: #E6FCF5;
+  color: #0CA678;
+}
+
+.btn-type-switch {
+  background: #FFFFFF;
+  border: 1px solid #CBD5E0;
+  border-radius: 12px;
+  padding: 3px 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #4A5568;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: all 0.15s;
+}
+
+.btn-type-switch:active {
+  transform: scale(0.92);
+  background: #EDF2F7;
+}
+
+/* 하단 툴바 */
+.drawing-toolbar {
+  padding: 10px 24px calc(12px + env(safe-area-inset-bottom, 12px));
+  background: var(--ui-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.04);
+  z-index: 2;
+}
+
+.palette-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 6px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.palette-container::-webkit-scrollbar {
+  display: none;
+}
+
+.color-swatch {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  flex-shrink: 0;
+}
+
+.color-swatch:active {
+  transform: scale(0.9);
+}
+
+.color-swatch.active {
+  transform: scale(1.22);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25), 0 0 0 3px var(--primary-color);
+}
+
+.color-swatch.rainbow {
+  background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red) !important;
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #FFFFFF;
+  padding: 6px 12px;
+  border-radius: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.size-btn {
+  background: transparent;
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.size-btn.active {
+  background: #EDF2F7;
+  transform: scale(1.1);
+}
+
+.size-indicator {
+  background-color: #2D3748;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.tool-btn {
+  background: transparent;
+  border: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.tool-btn:active {
+  transform: scale(0.9);
+}
+
+.tool-btn.active {
+  background: #FFEDEE;
+  color: var(--primary-color);
+  box-shadow: 0 2px 6px rgba(255, 90, 95, 0.2);
+}
+
+
+/* =========================================
+   2단계: AR 탐험 시뮬레이터 & 카메라
+   ========================================= */
+#ar-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+  z-index: 5;
+}
+
+#ar-view.active {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 20;
+}
+
+#camera-feed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: 1;
+  transition: opacity 0.4s ease;
+}
+
+/* =========================================
+   2단계: AR 가상 배경 (어린이 놀이방 폼 매트 & 상호작용 사물)
+   ========================================= */
+#virtual-room-bg.playroom-environment {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: none;
+  overflow: hidden;
+  background-color: #F8F5EE;
+}
+
+#virtual-room-bg.playroom-environment.active {
+  display: block;
+}
+
+/* 벽면 상단 (차분한 아이보리 톤 & 미세 스타 도트 패턴) */
+.room-wall {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 38%;
+  background: 
+    radial-gradient(circle, rgba(215, 195, 170, 0.14) 1.5px, transparent 1.5px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #F9F6F0 0%, #F3ECE1 100%);
+  border-bottom: 2px solid rgba(210, 190, 165, 0.3);
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* 감성 삼각 플래그 가랜드 */
+.room-garland {
+  position: absolute;
+  top: 14px;
+  left: 8%;
+  right: 8%;
+  height: 48px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.3s ease;
+  z-index: 3;
+}
+
+.room-garland:hover {
+  transform: translateY(2px);
+}
+
+.garland-rope {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(180, 160, 135, 0.45);
+  border-radius: 1px;
+}
+
+.garland-flags {
+  display: flex;
+  justify-content: space-around;
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+}
+
+.garland-flag {
+  font-size: 19px;
+  line-height: 1;
+  display: inline-block;
+  transform-origin: top center;
+  transition: transform 0.25s ease;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.08));
+}
+
+.garland-flag.f-sage { color: #A8BDB5; }
+.garland-flag.f-cream { color: #EFE4CA; }
+.garland-flag.f-blush { color: #E7B7AF; }
+.garland-flag.f-sky { color: #ADC2D1; }
+.garland-flag.f-lavender { color: #C4BFDA; }
+.garland-flag.f-yellow { color: #F2D59B; }
+.garland-flag.f-coral { color: #EAA89B; }
+
+.garland-lights {
+  position: absolute;
+  top: 18px;
+  left: 5%;
+  right: 5%;
+  display: flex;
+  justify-content: space-between;
+}
+
+.fairy-light {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #FFF1B8;
+  box-shadow: 0 0 8px #FFD166, 0 0 14px rgba(255, 209, 102, 0.6);
+  animation: light-glow 3s infinite alternate ease-in-out;
+}
+
+.fairy-light.l2 { animation-delay: 0.7s; }
+.fairy-light.l3 { animation-delay: 1.4s; }
+.fairy-light.l4 { animation-delay: 2.1s; }
+
+@keyframes light-glow {
+  0% { opacity: 0.5; transform: scale(0.85); }
+  100% { opacity: 1; transform: scale(1.15); }
+}
+
+/* 감성 원목 액자 */
+.room-wall-art {
+  position: absolute;
+  top: 18%;
+  left: 9%;
+  width: 96px;
+  height: 78px;
+  border: 4px solid #E5D5C0;
+  border-radius: 12px;
+  background: #FDFBF7;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.07), inset 0 0 8px rgba(0, 0, 0, 0.03);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 2;
+}
+
+.room-wall-art:hover {
+  transform: scale(1.05) rotate(-2deg);
+}
+
+.room-wall-art .art-emoji {
+  font-size: 28px;
+}
+
+.room-wall-art .art-label {
+  font-size: 8px;
+  font-weight: 800;
+  color: #B5A28D;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+/* 따스한 햇살 창문 */
+.room-window {
+  position: absolute;
+  top: 14%;
+  right: 10%;
+  width: 105px;
+  height: 105px;
+  border: 5px solid #FFFFFF;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #D4EAF7 0%, #EFF6FC 100%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08), inset 0 0 12px rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.2s ease;
+  z-index: 2;
+}
+
+.room-window:hover {
+  transform: scale(1.04);
+}
+
+.window-frame-cross {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.window-frame-cross::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #FFFFFF;
+  transform: translateY(-50%);
+}
+
+.window-frame-cross::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #FFFFFF;
+  transform: translateX(-50%);
+}
+
+.window-sky {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.window-sun {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 26px;
+  animation: float-sun 4s infinite ease-in-out;
+}
+
+.window-cloud {
+  position: absolute;
+  font-size: 18px;
+}
+
+.window-cloud.c1 {
+  bottom: 12px;
+  left: 8px;
+  animation: float-cloud 7s infinite ease-in-out;
+}
+
+.window-cloud.c2 {
+  bottom: 26px;
+  right: 28px;
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+@keyframes float-cloud {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(8px); }
+}
+
+@keyframes float-sun {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* 벽면과 바닥 몰딩 (원목 걸레받이) */
+.room-baseboard {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 12px;
+  background: linear-gradient(180deg, #E6D8C6 0%, #D4C3AC 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* =========================================
+   질감이 느껴지는 파스텔 폼 퍼즐 매트 바닥
+   ========================================= */
+.room-mat-floor {
+  position: absolute;
+  top: 38%;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: #EFECE6;
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* 베이스보드 아래 바닥 앰비언트 음영 */
+.floor-ambient-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  background: linear-gradient(180deg, rgba(30, 20, 10, 0.12) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* 폼 퍼즐 매트 타일 그리드 */
+.foam-puzzle-grid {
+  position: absolute;
+  inset: -10px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 5px;
+  padding: 8px;
+}
+
+/* 개별 폼 매트 타일 (차분한 파스텔 & 도톰한 입체 베벨 효과) */
+.foam-tile {
+  position: relative;
+  border-radius: 14px;
+  box-shadow: 
+    inset 2px 2px 5px rgba(255, 255, 255, 0.75),
+    inset -2px -2px 5px rgba(0, 0, 0, 0.05),
+    0 3px 6px rgba(0, 0, 0, 0.04);
+}
+
+.foam-tile.tile-sage { background-color: #E2ECE8; }
+.foam-tile.tile-cream { background-color: #F8F5EC; }
+.foam-tile.tile-blush { background-color: #F4E9E6; }
+.foam-tile.tile-sky { background-color: #E2ECF3; }
+.foam-tile.tile-butter { background-color: #F8F2DF; }
+.foam-tile.tile-lavender { background-color: #EAE8F2; }
+
+/* 퍼즐 맞물림 결합 탭 (Interlocking Tabs) */
+.puzzle-tab {
+  position: absolute;
+  background-color: inherit;
+  border-radius: 50%;
+  box-shadow: inherit;
+  z-index: 2;
+}
+
+.puzzle-tab.right {
+  top: 50%;
+  right: -9px;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+}
+
+.puzzle-tab.bottom {
+  bottom: -9px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translateX(-50%);
+}
+
+/* 폼 매트 질감 텍스처 (리얼 EVA 폼 매트 미세 엠보싱 크로스해치/스티플 패턴) */
+.mat-texture-overlay {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.018) 0, rgba(0, 0, 0, 0.018) 2px, transparent 2px, transparent 5px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.16) 0, rgba(255, 255, 255, 0.16) 2px, transparent 2px, transparent 5px),
+    radial-gradient(circle, rgba(0, 0, 0, 0.015) 1px, transparent 1px);
+  background-size: auto, auto, 8px 8px;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+  z-index: 4;
+}
+
+/* =========================================
+   바닥 곳곳의 숨은 상호작용 사물 오버레이
+   ========================================= */
+.interactive-toy {
+  position: absolute;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  z-index: 6;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.interactive-toy:hover {
+  transform: translateY(-4px) scale(1.05);
+}
+
+.interactive-toy:active {
+  transform: scale(0.95);
+}
+
+/* 사물 밑바닥 소프트 컨택트 섀도우 (깊이감 표현) */
+.toy-shadow {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 82%;
+  height: 10px;
+  background: radial-gradient(ellipse at center, rgba(30, 20, 10, 0.22) 0%, rgba(30, 20, 10, 0) 72%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* 귀여운 상호작용 말풍선 툴팁 */
+.toy-tooltip {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: rgba(45, 55, 72, 0.88);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.interactive-toy:hover .toy-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 1. 미니 원목 블록 탑 */
+.toy-blocks {
+  left: 8%;
+  bottom: 22%;
+  width: 44px;
+}
+
+.blocks-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.block-unit {
+  width: 32px;
+  height: 22px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: inset 1px 1px 3px rgba(255, 255, 255, 0.6), 0 3px 6px rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.block-roof {
+  width: 0;
+  height: 0;
+  border-left: 16px solid transparent;
+  border-right: 16px solid transparent;
+  border-bottom: 20px solid #A8C2B3;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-top: none;
+  color: transparent;
+}
+
+.block-coral { background: #ECA498; color: #FFFFFF; }
+.block-yellow { background: #F6D88E; color: #785A28; }
+.block-blue { background: #A7C5D9; color: #2B4E68; }
+
+/* 2. 폭신폭신 구름 & 별 쿠션 */
+.toy-cushion {
+  left: 28%;
+  bottom: 12%;
+  width: 72px;
+  height: 48px;
+}
+
+.cushion-cloud {
+  width: 68px;
+  height: 42px;
+  background: #FFFDF8;
+  border-radius: 24px;
+  box-shadow: 
+    inset 0 -3px 6px rgba(220, 205, 185, 0.4),
+    inset 0 3px 6px rgba(255, 255, 255, 0.9),
+    0 6px 14px rgba(35, 25, 15, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #EFE6D8;
+  position: relative;
+}
+
+.cushion-face {
+  font-size: 12px;
+  font-weight: 800;
+  color: #B29B85;
+}
+
+.cushion-star {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  font-size: 19px;
+  filter: drop-shadow(0 2px 5px rgba(255, 200, 80, 0.5));
+}
+
+/* 3. 장난감 미니 자동차 실루엣 */
+.toy-car {
+  left: 54%;
+  bottom: 14%;
+  width: 65px;
+  height: 38px;
+}
+
+.car-body-wrapper {
+  position: relative;
+  width: 62px;
+  height: 32px;
+}
+
+.car-cabin {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  width: 26px;
+  height: 16px;
+  background: #B4C6D4;
+  border-radius: 8px 8px 0 0;
+  border: 2px solid #334E68;
+}
+
+.car-hood {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  width: 58px;
+  height: 16px;
+  background: #D98274;
+  border-radius: 6px;
+  border: 2px solid #334E68;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.4);
+}
+
+.car-wheel {
+  position: absolute;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  background: #2D3748;
+  border: 2px solid #FFFFFF;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.car-wheel.wheel-front { right: 8px; }
+.car-wheel.wheel-rear { left: 8px; }
+
+.car-smoke {
+  position: absolute;
+  left: -14px;
+  bottom: 4px;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+/* 4. 포근한 꼬마 곰돌이 인형 */
+.toy-teddy {
+  right: 12%;
+  bottom: 20%;
+  width: 54px;
+  height: 60px;
+}
+
+.teddy-plush {
+  position: relative;
+  width: 50px;
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.teddy-ears {
+  display: flex;
+  justify-content: space-between;
+  width: 36px;
+  margin-bottom: -6px;
+  z-index: 1;
+}
+
+.teddy-ears span {
+  width: 12px;
+  height: 12px;
+  background: #C4976A;
+  border-radius: 50%;
+  border: 1.5px solid #8A643E;
+}
+
+.teddy-head {
+  width: 44px;
+  height: 38px;
+  background: #D8AA7A;
+  border-radius: 50%;
+  border: 2px solid #8A643E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.3), 0 4px 10px rgba(0, 0, 0, 0.12);
+  position: relative;
+}
+
+.teddy-muzzle {
+  font-size: 20px;
+}
+
+.teddy-bow {
+  margin-top: -6px;
+  font-size: 15px;
+  z-index: 3;
+}
+
+/* 5. 방긋 웃는 미니 초록 화분 */
+.toy-plant {
+  left: 2%;
+  bottom: 34%;
+  width: 42px;
+  height: 48px;
+}
+
+.plant-leaves {
+  font-size: 30px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.1));
+}
+
+/* 사물 상호작용 애니메이션 */
+.interactive-toy.anim-wobble {
+  animation: toy-wobble 0.5s ease;
+}
+
+@keyframes toy-wobble {
+  0%, 100% { transform: scale(1) rotate(0); }
+  25% { transform: scale(1.1) rotate(-8deg); }
+  50% { transform: scale(1.1) rotate(7deg); }
+  75% { transform: scale(1.04) rotate(-3deg); }
+}
+
+.interactive-toy.anim-squish {
+  animation: toy-squish 0.55s ease;
+}
+
+@keyframes toy-squish {
+  0%, 100% { transform: scale(1, 1); }
+  28% { transform: scale(1.28, 0.72); }
+  55% { transform: scale(0.88, 1.16); }
+  78% { transform: scale(1.06, 0.95); }
+}
+
+.interactive-toy.anim-roll {
+  animation: toy-roll 0.65s ease;
+}
+
+@keyframes toy-roll {
+  0% { transform: translateX(0); }
+  30% { transform: translateX(24px) translateY(-3px); }
+  60% { transform: translateX(38px) translateY(0); }
+  100% { transform: translateX(0); }
+}
+
+.interactive-toy.anim-bounce {
+  animation: toy-bounce 0.55s ease;
+}
+
+@keyframes toy-bounce {
+  0%, 100% { transform: translateY(0); }
+  35% { transform: translateY(-18px) rotate(-6deg); }
+  65% { transform: translateY(-4px) rotate(4deg); }
+}
+
+.interactive-toy.anim-shake {
+  animation: toy-shake 0.5s ease;
+}
+
+@keyframes toy-shake {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-10deg) scale(1.08); }
+  50% { transform: rotate(9deg) scale(1.06); }
+  75% { transform: rotate(-4deg); }
+}
+
+.room-garland.anim-sway {
+  animation: garland-sway 0.7s ease;
+}
+
+@keyframes garland-sway {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-2.8deg); }
+  60% { transform: rotate(2deg); }
+  85% { transform: rotate(-1deg); }
+}
+
+.ar-header {
+  position: absolute;
+  top: env(safe-area-inset-top, 16px);
+  left: 20px;
+  right: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 50;
+  pointer-events: auto;
+}
+
+.ar-badge {
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 8px 16px;
+  border-radius: 24px;
+  color: #FFFFFF;
+  font-size: 0.95rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.ar-badge .status-dot {
+  width: 10px;
+  height: 10px;
+  background-color: #06D6A0;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #06D6A0;
+  animation: blink-dot 1.5s infinite;
+}
+
+@keyframes blink-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+
+.ar-top-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.ar-btn {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: none;
+  padding: 10px 16px;
+  border-radius: 20px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #2D3748;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.15s, background 0.2s;
+}
+
+.ar-btn:active {
+  transform: scale(0.92);
+  background: #FFFFFF;
+}
+
+/* =========================================
+   [신규] 영상통화 스타일 작은 전면 카메라 창 (Picture-in-Picture)
+   ========================================= */
+.ar-pip-card {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 16px) + 64px);
+  left: 24px;
+  width: clamp(190px, 20vw, 240px);
+  height: clamp(145px, 15vw, 180px);
+  background: #14171E;
+  border-radius: 22px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 0 2.5px rgba(255, 255, 255, 0.9);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 60;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+}
+
+.ar-pip-card.dragging {
+  cursor: grabbing;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55), 0 0 0 3px #FFD166;
+  transform: scale(1.02);
+  transition: none !important;
+}
+
+.ar-pip-card.minimized {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.4) translate(-100px, -100px);
+}
+
+.pip-header {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
+  background: rgba(18, 22, 29, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: grab;
+  z-index: 2;
+}
+
+.pip-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pip-live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #06D6A0;
+  box-shadow: 0 0 8px #06D6A0;
+  animation: blink-dot 1.5s infinite;
+}
+
+.pip-live-dot.standby {
+  background-color: #FFB703;
+  box-shadow: 0 0 8px #FFB703;
+}
+
+.pip-title {
+  color: #FFFFFF;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.pip-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pip-icon-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.2s;
+}
+
+.pip-icon-btn:active {
+  transform: scale(0.85);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.pip-body {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: calc(100% - 38px);
+  overflow: hidden;
+  background: #0B0E14;
+}
+
+#pip-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* 전면 거울 모드 */
+  display: block;
+}
+
+.pip-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #1A1F2C, #0F131C);
+  color: #FFFFFF;
+  padding: 8px 12px;
+  text-align: center;
+  z-index: 1;
+}
+
+.pip-fallback-avatar {
+  font-size: 34px;
+  margin-bottom: 2px;
+  animation: float-soft 3s infinite ease-in-out;
+}
+
+.pip-fallback-status {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #CBD5E1;
+  margin-bottom: 8px;
+}
+
+.btn-pip-swap-action {
+  background: linear-gradient(135deg, #FF6B6B, #FF8E53);
+  border: none;
+  border-radius: 16px;
+  padding: 6px 12px;
+  color: #FFFFFF;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4);
+  transition: transform 0.12s, box-shadow 0.2s;
+}
+
+.btn-pip-swap-action:active {
+  transform: scale(0.92);
+}
+
+/* PiP 숨겼을 때 나타나는 복원 플로팅 버튼 */
+.btn-pip-restore {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 16px) + 64px);
+  left: 24px;
+  z-index: 55;
+  background: rgba(18, 22, 29, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.8px solid rgba(255, 255, 255, 0.7);
+  border-radius: 24px;
+  padding: 8px 16px;
+  color: #FFFFFF;
+  font-size: 0.88rem;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: transform 0.15s, background 0.2s;
+}
+
+.btn-pip-restore:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.pip-restore-icon {
+  font-size: 1.1rem;
+}
+
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* =========================================
+   [신규] 실시간 손동작 AI 인식 HUD 뱃지
+   ========================================= */
+.gesture-hud-badge {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 16px) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 24, 33, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 28px;
+  padding: 8px 18px;
+  color: #FFFFFF;
+  font-size: 0.9rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 52;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+.gesture-hud-badge.gesture-wave {
+  background: rgba(6, 214, 160, 0.88);
+  border-color: #FFFFFF;
+  color: #0B1D19;
+  transform: translateX(-50%) scale(1.06);
+}
+
+.gesture-hud-badge.gesture-heart {
+  background: rgba(255, 90, 128, 0.9);
+  border-color: #FFFFFF;
+  color: #FFFFFF;
+  transform: translateX(-50%) scale(1.08);
+}
+
+.gesture-hud-badge.gesture-jump {
+  background: rgba(255, 183, 3, 0.92);
+  border-color: #FFFFFF;
+  color: #2D2200;
+  transform: translateX(-50%) scale(1.06);
+}
+
+.gesture-hud-badge.gesture-sleep {
+  background: rgba(132, 94, 247, 0.88);
+  border-color: #FFFFFF;
+  color: #FFFFFF;
+  transform: translateX(-50%) scale(1.04);
+}
+
+/* =========================================
+   2단계: 은은한 글리터 힌트 & 탐험 HUD
+   ========================================= */
+#ar-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.ar-touch-ripple {
+  position: absolute;
+  width: 38px;
+  height: 36px;
+  z-index: 2;
+  pointer-events: none;
+  border: 2px dashed #79501c;
+  border-radius: 47% 53% 45% 55%;
+  box-shadow: 0 0 0 2px #fff5ca;
+  animation: ar-touch-ripple 420ms ease-out both;
+}
+
+@keyframes ar-touch-ripple {
+  from { opacity: .95; transform: translate(-50%, -50%) rotate(-12deg) scale(.55); }
+  to { opacity: 0; transform: translate(-50%, -50%) rotate(3deg) scale(1.45); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-touch-ripple { animation-name: ar-touch-ripple-fade; transform: translate(-50%, -50%); }
+}
+
+@keyframes ar-touch-ripple-fade {
+  from { opacity: .95; }
+  to { opacity: 0; }
+}
+
+.ar-explore-hud {
+  position: absolute;
+  top: calc(75px + env(safe-area-inset-top, 16px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 24, 33, 0.65);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 235, 160, 0.35);
+  border-radius: 30px;
+  padding: 8px 18px;
+  color: #FFF9DB;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  z-index: 45;
+}
+
+.ar-explore-hud.hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-15px);
+  pointer-events: none;
+}
+
+.ar-explore-hud .hud-glitter-icon {
+  font-size: 14px;
+  animation: twinkle-icon 1.8s infinite ease-in-out;
+}
+
+@keyframes twinkle-icon {
+  0%, 100% { transform: scale(0.85); opacity: 0.5; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+#ar-hint-glitter,
+.surface-glitter-field {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 150px;
+  height: 150px;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 25;
+}
+
+#ar-hint-glitter.hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: none;
+}
+
+#ar-hint-glitter.hidden.hint-fade {
+  visibility: visible;
+  transition: opacity 140ms ease-out;
+}
+
+.surface-glitter-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 253, 238, 0.96) 0%, rgba(255, 232, 165, 0.55) 55%, rgba(255, 232, 165, 0) 100%);
+  box-shadow: 0 0 6px rgba(255, 240, 185, 0.7);
+  pointer-events: none;
+  transform-origin: center;
+  animation: organic-glitter-twinkle var(--dur, 2.8s) infinite ease-in-out var(--delay, 0s);
+}
+
+@keyframes organic-glitter-twinkle {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.08; }
+  38%      { transform: translate(-50%, -50%) scale(1.05); opacity: var(--peak, 0.85); }
+  68%      { transform: translate(-50%, -50%) scale(0.65); opacity: 0.35; }
+}
+
+.peel-reveal-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 29;
+}
+
+/* 마법 빛 팽창 링 (Spawn Bloom Halo) */
+.spawn-bloom-halo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 220px;
+  height: 220px;
+  margin-top: -110px;
+  margin-left: -110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 243, 191, 0.75) 0%, rgba(255, 215, 0, 0.35) 40%, rgba(255, 90, 95, 0.15) 60%, transparent 80%);
+  filter: blur(14px);
+  pointer-events: none;
+  z-index: 20;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 1.8s ease-out, transform 2.0s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.spawn-bloom-halo.active {
+  opacity: 1;
+  transform: scale(2.0);
+}
+
+.spawn-bloom-halo.click-confirmed {
+  width: var(--confirm-size);
+  height: var(--confirm-size);
+  margin: 0;
+  z-index: 26;
+  filter: blur(2px);
+  animation: confirm-sparkle 330ms ease-out both;
+}
+
+@keyframes confirm-sparkle {
+  0% { opacity: .85; transform: translate(-50%, -50%) scale(.75); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
+}
+
+
+/* =========================================
+   3단계: 살아있는 의인화 캐릭터
+   ========================================= */
+.living-character {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 20px 28px rgba(0, 0, 0, 0.35));
+  opacity: 0;
+  z-index: 30;
+  will-change: opacity, filter, transform;
+}
+
+.living-character:active {
+  cursor: grabbing;
+  filter: drop-shadow(0 28px 38px rgba(0, 0, 0, 0.45));
+}
+
+#ar-contact-shadow {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse, rgba(12, 18, 25, 0.62), transparent 70%);
+  pointer-events: none;
+  z-index: 29;
+}
+
+.living-character.spatially-grounded,
+.living-character.spatially-grounded:active,
+.spatially-grounded .rig-active .animated-drawing-mesh {
+  filter: none;
+}
+
+.spatially-grounded .character-shadow {
+  display: none;
+}
+
+.character-body-wrapper {
+  position: relative;
+  display: inline-block;
+  transform-origin: bottom center;
+  animation: char-alive-idle 2.6s infinite ease-in-out;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* [걷기 모드] 씩씩하게 통통 걷는 전신 바운스 */
+.character-body-wrapper.is-walking {
+  animation: char-walk-step 0.44s infinite alternate ease-in-out !important;
+}
+
+/* [손 흔들기 모드] 반갑게 인사하는 몸체 기울임 */
+.character-body-wrapper.is-waving {
+  animation: none !important;
+}
+
+/* [신나는 점프 모드] 콩콩 뛰며 기뻐하기 */
+.character-body-wrapper.is-jumping {
+  animation: char-happy-jump 0.6s infinite ease-in-out !important;
+}
+
+@keyframes char-alive-idle {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-4px) scale(0.992, 1.012); }
+}
+
+@keyframes char-walk-step {
+  0% { transform: translateY(0) rotate(-3.5deg); }
+  100% { transform: translateY(-10px) rotate(3.5deg); }
+}
+
+@keyframes char-happy-jump {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(-34px) scale(0.94, 1.08) rotate(4deg); }
+  75% { transform: translateY(-5px) scale(1.04, 0.96); }
+}
+
+/* [스티커 흰색 외곽선 제거] 아이가 직접 그린 질감과 색상 그대로 자연스러운 접촉 그림자만 유지 */
+.character-sprite {
+  display: block;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22));
+  position: relative;
+  z-index: 5;
+}
+
+.character-body-wrapper:is(.rig-preparing, .rig-active) {
+  animation: none !important;
+  filter: none;
+}
+
+.character-body-wrapper:is(.rig-preparing, .rig-active) :is(.character-limb, .character-face-overlay),
+.rig-active .character-sprite {
+  visibility: hidden;
+}
+
+.animated-drawing-mesh {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.rig-active .animated-drawing-mesh {
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22));
+}
+
+.collection-tabs { padding: 8px 16px; }
+
+.animated-drawing-mesh[hidden] { display: none; }
+
+/* =========================================
+   자연스러운 의인화 팔과 다리 애니메이션
+   (얼굴만 그려도 자연스럽게 연결되어 움직임)
+   ========================================= */
+.character-limb {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.3s, transform 0.2s;
+}
+
+/* 왼쪽 팔 */
+.arm-left {
+  top: 44%;
+  left: -26px;
+  width: 36px;
+  height: 32px;
+  transform-origin: 32px 18px;
+  animation: arm-swing-idle 2.6s infinite ease-in-out;
+}
+
+.character-body-wrapper.is-walking .arm-left {
+  animation: arm-walk-left 0.44s infinite alternate ease-in-out !important;
+}
+
+.character-body-wrapper.is-jumping .arm-left {
+  animation: arm-jump-left 0.6s infinite ease-in-out !important;
+}
+
+/* 오른쪽 팔 (기본 및 손 흔들기 Waving 동작) */
+.arm-right {
+  top: 38%;
+  right: -28px;
+  width: 38px;
+  height: 36px;
+  transform-origin: 6px 22px;
+  animation: arm-wave-idle 2.2s infinite ease-in-out;
+}
+
+.character-body-wrapper.is-walking .arm-right {
+  animation: arm-walk-right 0.44s infinite alternate ease-in-out !important;
+}
+
+/* [손 흔들기 애니메이션] 아이에게 활기차게 인사하기 */
+.character-body-wrapper.is-waving .arm-right {
+  animation: arm-enthusiastic-wave 0.32s infinite alternate ease-in-out !important;
+}
+
+.character-body-wrapper.is-jumping .arm-right {
+  animation: arm-jump-right 0.6s infinite ease-in-out !important;
+}
+
+/* 왼쪽 다리 (보행 스텝) */
+.leg-left {
+  bottom: -26px;
+  left: 28%;
+  width: 28px;
+  height: 36px;
+  transform-origin: top center;
+  animation: leg-idle-left 2.6s infinite ease-in-out;
+  z-index: 3;
+}
+
+.character-body-wrapper.is-walking .leg-left {
+  animation: leg-step-left 0.44s infinite alternate ease-in-out !important;
+}
+
+/* 오른쪽 다리 (보행 스텝) */
+.leg-right {
+  bottom: -26px;
+  right: 28%;
+  width: 28px;
+  height: 36px;
+  transform-origin: top center;
+  animation: leg-idle-right 2.6s infinite ease-in-out 0.2s;
+  z-index: 3;
+}
+
+.character-body-wrapper.is-walking .leg-right {
+  animation: leg-step-right 0.44s infinite alternate ease-in-out !important;
+}
+
+.limb-shape {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.16));
+}
+
+/* 팔/다리 동작 키프레임들 */
+@keyframes arm-swing-idle {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-22deg); }
+}
+
+@keyframes arm-wave-idle {
+  0%, 100% { transform: rotate(0deg); }
+  40% { transform: rotate(26deg); }
+  75% { transform: rotate(6deg); }
+}
+
+/* 신나는 손 흔들기 애니메이션 */
+@keyframes arm-enthusiastic-wave {
+  0% { transform: rotate(-30deg) scale(1.1); }
+  100% { transform: rotate(-85deg) scale(1.18); }
+}
+
+@keyframes arm-walk-left {
+  0% { transform: rotate(-28deg); }
+  100% { transform: rotate(28deg); }
+}
+
+@keyframes arm-walk-right {
+  0% { transform: rotate(28deg); }
+  100% { transform: rotate(-28deg); }
+}
+
+@keyframes arm-jump-left {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-65deg) scale(1.1); }
+}
+
+@keyframes arm-jump-right {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-75deg) scale(1.1); }
+}
+
+/* 활기찬 교차 보행 사이클 (Walking Step Cycle) */
+@keyframes leg-step-left {
+  0% { transform: rotate(32deg) translateY(-2px); }
+  100% { transform: rotate(-32deg) translateY(4px); }
+}
+
+@keyframes leg-step-right {
+  0% { transform: rotate(-32deg) translateY(4px); }
+  100% { transform: rotate(32deg) translateY(-2px); }
+}
+
+@keyframes leg-idle-left {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(12deg); }
+}
+
+@keyframes leg-idle-right {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-12deg); }
+}
+
+/* 의인화 표정 (눈 + 시선 + 자연스러운 입 & 볼터치) */
+.character-face-overlay {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 84px;
+  height: 52px;
+  pointer-events: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-top: 4px;
+  transition: opacity 0.4s ease;
+  z-index: 10;
+}
+
+.eye {
+  width: 20px;
+  height: 22px;
+  background: #FFFFFF;
+  border: 2.2px solid #2D3748;
+  border-radius: 50%;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.14);
+  animation: blink-eye 4.5s infinite;
+}
+
+.eye-pupil {
+  width: 11px;
+  height: 12px;
+  background: #1A202C;
+  border-radius: 50%;
+  position: relative;
+  transform: translate(var(--look-x, 0px), var(--look-y, 0px));
+  transition: transform 0.28s ease-out;
+}
+
+.eye-pupil::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 4px;
+  height: 4px;
+  background: #FFFFFF;
+  border-radius: 50%;
+}
+
+.eye.wink {
+  height: 4px;
+  border-radius: 6px;
+  background: #2D3748;
+  border-color: transparent;
+  margin-top: 9px;
+  animation: none;
+}
+
+.eye.wink .eye-pupil {
+  display: none;
+}
+
+.character-body-wrapper.is-sleeping .eye-pupil {
+  display: none;
+}
+
+.character-mouth {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 11px;
+  border-bottom: 2.8px solid #2D3748;
+  border-radius: 0 0 14px 14px;
+  transition: all 0.25s ease;
+}
+
+.character-mouth.surprised {
+  width: 12px;
+  height: 12px;
+  border: 2.5px solid #2D3748;
+  border-radius: 50%;
+  background: rgba(255, 130, 145, 0.65);
+}
+
+.character-mouth.calm {
+  width: 16px;
+  height: 4px;
+  border-bottom: 2.5px solid #2D3748;
+  border-radius: 6px;
+}
+
+@keyframes blink-eye {
+  0%, 93%, 98%, 100% { transform: scaleY(1); }
+  95.5% { transform: scaleY(0.08); }
+}
+
+.blush-left, .blush-right {
+  position: absolute;
+  width: 16px;
+  height: 9px;
+  background: #FF85A1;
+  border-radius: 50%;
+  opacity: 0.65;
+  top: 26px;
+}
+
+.blush-left { left: -12px; }
+.blush-right { right: -12px; }
+
+/* 말풍선 */
+.character-speech {
+  position: absolute;
+  top: -55px;
+  background: #FFFFFF;
+  color: #2D3748;
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding: 8px 16px;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.7) translateY(10px);
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 20;
+}
+
+.character-speech::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 8px 8px 0;
+  border-style: solid;
+  border-color: #FFFFFF transparent transparent;
+}
+
+.character-speech.show {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.character-shadow {
+  position: absolute;
+  top: calc(100% + 26px);
+  width: 140px;
+  height: 24px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: shadow-scale 3.6s infinite ease-in-out;
+  z-index: 2;
+}
+
+@keyframes shadow-scale {
+  0%, 100% { transform: scale(1); opacity: 0.35; }
+  50% { transform: scale(0.85); opacity: 0.2; }
+}
+
+/* =========================================
+   [신규] 사용자 직접 그린 캐릭터 손동작 반응 애니메이션
+   (팔다리가 없어도 캐릭터 원본 그림 전체가 자연스럽게 반응)
+   ========================================= */
+.character-body-wrapper {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+}
+
+.is-describing .character-speech {
+  animation: object-speech-pulse 0.9s infinite alternate ease-in-out;
+}
+
+@keyframes object-speech-pulse {
+  from { box-shadow: 0 3px 10px rgba(45, 55, 72, 0.12); }
+  to { box-shadow: 0 3px 16px rgba(45, 55, 72, 0.24); }
+}
+
+.character-body-wrapper.is-jumping {
+  animation: char-joy-jump 0.85s cubic-bezier(0.28, 0.84, 0.42, 1);
+}
+
+@keyframes char-joy-jump {
+  0%   { transform: translateY(0) scale(1, 1); }
+  15%  { transform: translateY(10px) scale(1.16, 0.84); }
+  45%  { transform: translateY(-88px) scale(0.92, 1.14); }
+  75%  { transform: translateY(0) scale(1.12, 0.88); }
+  90%  { transform: translateY(-10px) scale(0.98, 1.03); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+.character-body-wrapper.is-heart {
+  animation: char-heart-pulse 0.72s infinite ease-in-out;
+  filter: drop-shadow(0 0 22px rgba(255, 105, 180, 0.8));
+}
+
+@keyframes char-heart-pulse {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.14, 1.08); }
+  50% { transform: scale(1.03, 1.01); }
+  70% { transform: scale(1.18, 1.11); }
+}
+
+.character-body-wrapper.is-heart .arm-left {
+  animation: arm-heart-left 0.72s infinite ease-in-out !important;
+}
+
+.character-body-wrapper.is-heart .arm-right {
+  animation: arm-heart-right 0.72s infinite ease-in-out !important;
+}
+
+@keyframes arm-heart-left {
+  0%, 100% { transform: rotate(-110deg) translate(8px, -16px); }
+  50% { transform: rotate(-125deg) translate(12px, -20px) scale(1.1); }
+}
+
+@keyframes arm-heart-right {
+  0%, 100% { transform: rotate(110deg) translate(-8px, -16px); }
+  50% { transform: rotate(125deg) translate(-12px, -20px) scale(1.1); }
+}
+
+.character-body-wrapper.is-heart .blush-left,
+.character-body-wrapper.is-heart .blush-right {
+  opacity: 1;
+  transform: scale(1.5);
+  background: #FF4D79;
+}
+
+.character-body-wrapper.is-sleeping {
+  animation: char-sleep-breath 2.8s infinite ease-in-out;
+  filter: brightness(0.92) drop-shadow(0 10px 18px rgba(70, 50, 120, 0.3));
+}
+
+@keyframes char-sleep-breath {
+  0%, 100% { transform: translateY(14px) rotate(5deg) scale(1, 0.94); }
+  50% { transform: translateY(11px) rotate(6deg) scale(1.03, 0.98); }
+}
+
+.character-body-wrapper.is-sleeping .eye {
+  height: 4px !important;
+  border-radius: 4px !important;
+  animation: none !important;
+  transform: translateY(6px);
+}
+
+.character-body-wrapper.is-sleeping .eye::after {
+  display: none;
+}
+
+/* =========================================
+   [요구사항 2] AR 하단 툴바 & 매력적인 스냅샷 셔터 버튼
+   ========================================= */
+.ar-toolbar {
+  position: absolute;
+  bottom: calc(20px + env(safe-area-inset-bottom, 12px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 96vw;
+  flex-wrap: nowrap;
+  z-index: 50;
+  pointer-events: auto;
+}
+
+.ar-tool-btn {
+  background: var(--ui-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  padding: 10px 14px;
+  border-radius: 22px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #2D3748;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: transform 0.15s, background 0.2s;
+}
+
+.ar-tool-btn:active {
+  transform: scale(0.94);
+}
+
+/* 돋보이는 폴라로이드 카메라 셔터 버튼 */
+.ar-photo-btn {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 5px solid #FF5A5F;
+  box-shadow: 0 8px 26px rgba(255, 90, 95, 0.5), inset 0 0 0 3px #FFFFFF;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: pulse-shutter 3s infinite ease-in-out;
+}
+
+.ar-photo-btn:active {
+  transform: scale(0.88);
+}
+
+.photo-btn-inner {
+  font-size: 2rem;
+  display: block;
+}
+
+@keyframes pulse-shutter {
+  0%, 100% { box-shadow: 0 8px 26px rgba(255, 90, 95, 0.5), inset 0 0 0 3px #FFFFFF; transform: scale(1); }
+  50% { box-shadow: 0 10px 32px rgba(255, 90, 95, 0.75), inset 0 0 0 3px #FFFFFF; transform: scale(1.04); }
+}
+
+
+/* =========================================
+   [요구사항 3] 앱 내 감성 폴라로이드 앨범 갤러리 모달
+   ========================================= */
+.polaroid-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+  padding: 20px;
+}
+
+.polaroid-modal-backdrop.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.polaroid-modal-window {
+  width: 100%;
+  max-width: 920px;
+  max-height: 85vh;
+  background: #FDFBF7;
+  border-radius: 28px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.6);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modal-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes modal-pop {
+  0% { transform: scale(0.92) translateY(20px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.album-modal-header {
+  padding: 20px 28px 16px;
+  border-bottom: 2px dashed #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #FFFFFF;
+}
+
+.album-header-title h2 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #1A202C;
+}
+
+.album-header-title p {
+  font-size: 0.86rem;
+  color: #718096;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.album-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-album-action {
+  background: #EDF2F7;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #4A5568;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-album-action.danger:hover {
+  background: #FFE3E3;
+  color: #E03131;
+}
+
+.btn-album-close {
+  background: #F1F3F5;
+  border: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #495057;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.btn-album-close:active {
+  transform: scale(0.9);
+  background: #E9ECEF;
+}
+
+/* 폴라로이드 카드 그리드 컨테이너 */
+.album-cards-container {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 24px;
+  align-content: start;
+}
+
+/* 폴라로이드 카드 디자인 */
+.polaroid-card {
+  background: #FFFFFF;
+  padding: 12px 12px 18px;
+  border-radius: 6px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s;
+}
+
+/* 감성적인 카드 회전 배치 */
+.polaroid-card:nth-child(even) {
+  transform: rotate(1.4deg);
+}
+
+.polaroid-card:nth-child(odd) {
+  transform: rotate(-1.6deg);
+}
+
+.polaroid-card:nth-child(3n) {
+  transform: rotate(0.8deg);
+}
+
+.polaroid-card:hover {
+  transform: translateY(-8px) scale(1.03) rotate(0deg);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.2);
+  z-index: 10;
+}
+
+.polaroid-photo-frame {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #1A202C;
+  overflow: hidden;
+  border-radius: 2px;
+  position: relative;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.25);
+}
+
+.polaroid-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 폴라로이드 하단 친(Chin) 감성 메모 영역 */
+.polaroid-caption {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.polaroid-memo {
+  font-family: var(--font-memo);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #2D3748;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.polaroid-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: #A0AEC0;
+  font-weight: 600;
+}
+
+.polaroid-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 10;
+}
+
+.polaroid-card:hover .polaroid-actions {
+  opacity: 1;
+}
+
+.btn-card-action {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  transition: transform 0.15s;
+}
+
+.btn-card-action:active {
+  transform: scale(0.9);
+}
+
+/* 앨범 비어있을 때 안내 */
+.album-empty-state {
+  grid-column: 1 / -1;
+  padding: 60px 20px;
+  text-align: center;
+  color: #A0AEC0;
+}
+
+.album-empty-state .empty-icon {
+  font-size: 4rem;
+  margin-bottom: 14px;
+  display: block;
+  opacity: 0.7;
+}
+
+.album-empty-state h3 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #4A5568;
+  margin-bottom: 6px;
+}
+
+.album-empty-state p {
+  font-size: 0.88rem;
+  color: #718096;
+}
+
+/* 폴라로이드 상세 확대 모달 */
+.polaroid-preview-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(16px);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.polaroid-preview-backdrop.hidden {
+  display: none;
+}
+
+.polaroid-preview-content {
+  position: relative;
+  max-width: 480px;
+  width: 100%;
+}
+
+.btn-preview-close {
+  position: absolute;
+  top: -46px;
+  right: 0;
+  background: rgba(255, 255, 255, 0.3);
+  border: none;
+  color: #FFFFFF;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.polaroid-card.large {
+  transform: none !important;
+  cursor: default;
+  padding: 18px 18px 24px;
+}
+
+.polaroid-card.large .polaroid-memo {
+  font-size: 1.15rem;
+}
+
+.polaroid-card.large .polaroid-meta {
+  font-size: 0.85rem;
+}
+
+/* 플래시 및 파티클 */
+.floating-star {
+  position: absolute;
+  pointer-events: none;
+  animation: star-fly 1.2s forwards cubic-bezier(0.12, 0.8, 0.32, 1);
+  font-size: 26px;
+  z-index: 60;
+}
+
+@keyframes star-fly {
+  0% { opacity: 1; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.3) rotate(180deg); }
+}
+
+#flash-overlay {
+  position: absolute;
+  inset: 0;
+  background: #FFFFFF;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 999;
+  transition: opacity 0.1s ease-out;
+}
+
+#flash-overlay.flash {
+  opacity: 0.95;
+  transition: none;
+}
+
+.toast-msg {
+  position: absolute;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: rgba(33, 37, 41, 0.92);
+  color: #FFFFFF;
+  padding: 12px 24px;
+  border-radius: 30px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 2000;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.toast-msg.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.spatially-grounded.spatial-tracking-lost {
+    visibility: hidden;
+}
+
+.ar-debug {
+    position: absolute;
+    left: max(8px, env(safe-area-inset-left));
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    z-index: 500;
+    max-width: calc(100% - 16px);
+    padding: 7px 9px;
+    border-radius: 6px;
+    color: #fff;
+    background: rgba(15, 23, 42, 0.87);
+    font: 11px/1.4 monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+
+.ar-reselect-hint {
+    color: #152031;
+    background: #ffe477;
+    border: 0;
+    border-radius: 16px;
+    padding: 4px 10px;
+    min-height: 36px;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.ar-debug-classes {
+    position: absolute;
+    z-index: 501;
+    top: calc(112px + env(safe-area-inset-top));
+    right: 8px;
+    max-width: min(310px, 65%);
+    padding: 5px 8px;
+    border-radius: 6px;
+    color: white;
+    background: #152031;
+    font: 11px/1.4 monospace;
+}
+
+.ar-debug-classes summary { cursor: pointer; }
+.ar-debug-classes div { max-height: 28vh; overflow-y: auto; }
+
+.ar-debug-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 490;
+    pointer-events: none;
+}
+
+.ar-debug-overlay > div {
+    position: absolute;
+    box-sizing: border-box;
+}
+
+.ar-debug-overlay > svg {
+    width: 100%;
+    height: 100%;
+}
+
+.ar-debug-overlay .ar-debug-ray { stroke: #fdc144; }
+.ar-debug-overlay .ar-debug-route { stroke: #72d9ff; stroke-dasharray: 6 4; }
+.ar-debug-overlay .ar-debug-position { stroke: #ff5369; }
+.ar-debug-overlay polyline, .ar-debug-overlay circle { fill: none; stroke-width: 2; }
+
+.ar-debug-object { border: 2px solid #42ff83; color: #42ff83; }
+.ar-debug-roi { border: 2px dashed #cd9bff; }
+.ar-debug-palm { border: 2px dashed #ffc968; }
+.ar-debug-carried { border: 2px solid #46e5ff; }
+.ar-debug-actor { border: 2px solid #ff5369; }
+.ar-debug-hint, .ar-debug-origin {
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    width: 10px;
+    height: 10px;
+    border: 1px solid #111;
+    background: #ffdf25;
+}
+.ar-debug-origin { background: #56aaff; }
+.ar-debug-toggle {
+    position: absolute;
+    z-index: 510;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    right: max(12px, env(safe-area-inset-right));
+    color: #fff;
+    background: #172137;
+    border: 1px solid #fff;
+    border-radius: 8px;
+    padding: 8px 10px;
+    min-height: 44px;
+    cursor: pointer;
+}

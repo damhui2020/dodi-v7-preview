@@ -1,0 +1,181 @@
+@font-face {
+  font-family: 'Adventure Dongdong';
+  src: url('dodi-cover-v7/Cafe24Dongdong.woff2') format('woff2');
+  font-display: swap;
+}
+
+#ar-view .book-ar-button {
+  position: absolute;
+  z-index: 54;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(65px + env(safe-area-inset-bottom, 0px));
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 155px;
+  min-height: 62px;
+  padding: 12px 17px;
+  border: 2px solid #886ca7;
+  border-radius: 18px 15px 19px 16px;
+  background: #eee2f9;
+  color: #34234c;
+  font-size: clamp(16px, 1.75vw, 20px);
+  white-space: nowrap;
+}
+#ar-view .book-ar-button .dodi-icon { width: 24px; height: 24px; }
+@media (max-width: 760px) {
+  #ar-view .book-ar-button { bottom: calc(102px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 460px) {
+  #ar-view .book-ar-button { bottom: calc(85px + env(safe-area-inset-bottom, 0px)); min-height: 56px; }
+}
+
+.adventure-book {
+  --ink: #252c43;
+  --paper: #fff9ea;
+  --edge: #d2b78f;
+  width: min(960px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100% - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: clamp(12px, 3vw, 30px);
+  color: var(--ink);
+  background: #fff0c9;
+  border: 2px solid #776344;
+  border-radius: 20px 22px 18px 24px / 24px 18px 21px 17px;
+  box-shadow: 0 12px 44px #1b1a3250;
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.adventure-book::backdrop { background: #18203194; }
+.adventure-book h2 { margin: 0 0 12px; font-size: clamp(22px, 4vw, 36px); }
+.adventure-book h3 { margin: 0 0 10px; font-size: 17px; }
+.adventure-book h2:focus { outline: none; }
+.book-toolbar, .book-actions, .book-ink-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.book-toolbar { margin-bottom: 14px; }
+.book-close { margin-inline-start: auto; }
+.book-actions { justify-content: center; margin-top: 16px; }
+.adventure-book button, .adventure-book select {
+  appearance: none;
+  color: var(--ink);
+  background: #fffcf3;
+  border: 1px solid #967d58;
+  padding: 8px 13px;
+  min-height: 42px;
+  border-radius: 12px 10px 13px 9px;
+  font: 700 15px/1.25 system-ui, sans-serif;
+  cursor: pointer;
+}
+.adventure-book button:disabled { opacity: .42; cursor: default; }
+.adventure-book button[aria-busy=true] { cursor: wait; }
+.adventure-book button:focus-visible, .adventure-book select:focus-visible, .adventure-book input:focus-visible {
+  outline: 3px solid #4164ac;
+  outline-offset: 2px;
+}
+.adventure-book .book-primary { background: #ffde6e; border-color: #776344; box-shadow: 0 3px #c18e50; }
+.adventure-book [aria-pressed=true] { background: #dceaff; border-color: #4777b4; outline: 1px solid #4777b4; }
+.book-cover {
+  width: min(100%, 510px);
+  margin: 0 auto 10px;
+  padding: clamp(24px, 6vw, 56px) 16px;
+  min-height: min(420px, 64dvh);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  background: repeating-linear-gradient(103deg, #ffffff09 0 2px, transparent 2px 6px), #ffd86e;
+  border: 2px solid #99714c;
+  border-left: 12px solid #ebad8d;
+  border-radius: 10px 20px 18px 12px;
+  box-shadow: 4px 4px #fff4d8, 7px 8px #bd986f;
+}
+.book-cover span { font-size: 13px; letter-spacing: .16em; font-weight: 800; }
+.book-cover h2 { margin: 0; font: 400 clamp(27px, 5vw, 44px)/1.25 'Adventure Dongdong', sans-serif; }
+.book-cover p { margin: 0; font-weight: 650; }
+.book-friend { max-width: min(54%, 214px); max-height: 25dvh; object-fit: contain; }
+.book-paper {
+  margin: 0 auto;
+  padding: clamp(14px, 4vw, 33px);
+  width: min(100%, 790px);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 7px 12px 18px 9px;
+  box-shadow: 2px 3px #e4cda8, 5px 6px #d5b58b;
+  transform-origin: left center;
+}
+.book-paper time { color: #5f523e; font-size: 14px; }
+.book-title-ink, .book-body-ink { margin-top: 8px; }
+.book-paper canvas, .book-list canvas { display: block; width: 100%; height: auto; }
+.book-title-ink canvas { border-bottom: 1px dashed #b7a17f; }
+.book-body-ink canvas { background: repeating-linear-gradient(0deg, transparent 0 calc(20% - 1px), #e9dbc5 calc(20% - 1px) 20%); }
+.book-number { display: block; text-align: right; margin-top: 8px; font-size: 13px; }
+.book-spread { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 8px 2px; }
+.book-spread:empty { display: none; }
+.book-spread.book-column { grid-template-columns: minmax(0, 1fr); }
+.book-spread figure { position: relative; margin: 9px 0 0; padding: 8px; background: #fffefa; border: 1px solid #e1d4be; box-shadow: 1px 2px 5px #7a624728; }
+.book-spread figure::before { position: absolute; content: ''; width: 54px; height: 14px; left: calc(50% - 27px); top: -7px; background: #f2c2b9c7; transform: rotate(-5deg); }
+.book-spread figure:nth-child(even)::before { transform: rotate(7deg); background: #cfe0a9d0; }
+.book-spread img { display: block; width: 100%; max-height: min(350px, 48dvh); object-fit: contain; }
+.book-spread figcaption { display: flex; justify-content: center; gap: 8px; padding-top: 5px; }
+.book-photo-choices { display: flex; gap: 8px; overflow-x: auto; touch-action: pan-x; padding: 3px 3px 11px; }
+.book-photo-choices button { flex: 0 0 86px; padding: 3px; }
+.book-photo-choices img { display: block; width: 78px; height: 58px; object-fit: contain; border-radius: 7px; }
+.book-photo-preview { text-align: center; }
+.book-photo-preview img { width: 100%; max-height: 62dvh; object-fit: contain; }
+.book-list ol { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 10px; }
+.book-list li button { width: 100%; text-align: left; }
+.book-list li small { color: #5f523e; }
+.book-write label { display: flex; align-items: center; gap: 5px; }
+.book-write input { width: 44px; height: 42px; border: 1px solid #967d58; background: #fff9ea; border-radius: 8px; }
+.book-board {
+  display: block;
+  width: min(100%, calc((100dvh - 220px) * 5 / 3));
+  min-width: min(100%, 280px);
+  height: auto;
+  margin: 11px auto 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  border: 2px dashed #a58a61;
+  border-radius: 12px 18px 11px 13px;
+  background: repeating-linear-gradient(0deg, #fffdf4 0 31px, #e9e4d3 31px 32px);
+  cursor: crosshair;
+}
+.book-status { min-height: 1.3em; margin: 10px 0 0; text-align: center; font-size: 14px; }
+.book-status:empty { min-height: 0; margin: 0; }
+.book-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(100%); white-space: nowrap; }
+.book-turn-forward { animation: book-forward .3s ease-out; }
+.book-turn-back { animation: book-back .3s ease-out; }
+@keyframes book-forward { from { transform: perspective(850px) rotateY(-15deg); opacity: .78; } }
+@keyframes book-back { from { transform: perspective(850px) rotateY(13deg); opacity: .78; } }
+@media (max-width: 600px) {
+  .adventure-book { padding: 12px; }
+  .adventure-book button { padding-inline: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-turn-forward, .book-turn-back { animation: none; }
+}
+
+/* Keep the camera session behind an opaque, full-viewport book. */
+.adventure-book:not([data-screen="photo"]) {
+  position: fixed; inset: 0; margin: 0; width: 100%; height: 100dvh;
+  max-width: none; max-height: none; border: 0; border-radius: 0; box-shadow: none;
+  background: #f7edda;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+.adventure-book:not([data-screen="photo"]) .book-toolbar {
+  position: sticky; top: 0; z-index: 2; margin-inline: auto; max-width: 1120px;
+  background: #f7edda; padding: 6px 0 9px;
+}
+.adventure-book:not([data-screen="photo"]) .book-content { max-width: 1120px; margin: auto; }
+.adventure-book[data-screen="cover"] .book-cover { margin-block: clamp(12px, 4dvh, 35px); }
+.adventure-book .book-paper { background: #fffcf1; box-shadow: 3px 3px #e9d9b8; }
+.adventure-book .book-board { border-color: #b396b4; background-color: #fffaf1; }
+.adventure-book[data-screen="page"] .book-spread img { max-height: min(274px, 34dvh); }
+.adventure-book[data-screen="page"] .book-body-ink { background: #fffcf1; }
