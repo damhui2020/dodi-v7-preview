@@ -151,8 +151,11 @@ function installExhibitionDrawing(ar, store) {
       timer = setTimeout(() => settle(null), 20000);
       job.onmessage = ({ data }) => { if (!data.interim) settle(data); };
       job.onerror = () => settle(null);
-      const product = productId ? { id: productId } : null;
-      job.postMessage({ pixels, w, h, seed, region, visible, product, directTouch: !region }, [pixels.buffer]);
+      const product = productId ? { id: productId, shape: productId === 'airpods-case' ? 'case' : 'bottle' } : null;
+      const hands = ar.objectHands;
+      const handPoints = hands?.sourceSize === `${video.videoWidth}x${video.videoHeight}` &&
+        performance.now() - hands.at < 240 ? hands.points : null;
+      job.postMessage({ pixels, w, h, seed, region, visible, product, handPoints, directTouch: !region }, [pixels.buffer]);
     } catch {
       abort();
       showToast('카메라에서 그림을 만들지 못했어요. 다시 시도해 주세요.');
