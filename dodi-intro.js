@@ -113,7 +113,7 @@ function connectDodiV6(frame, routes) {
           image.classList.remove('room-illustration');
           image.src = original;
         }, { once: true });
-        image.src = `/dodi-room-illustrations/${key}.png`;
+        image.src = `dodi-room-illustrations/${key}.png`;
       }
       card.addEventListener('click', event => {
         if (event.isTrusted) routes[key](card);
