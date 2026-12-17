@@ -4,37 +4,52 @@ class DodiStrokeInput {
     this.canvas = canvas;
     this.handlers = handlers;
     this.frame = null;
-    this.lastPenAt = -Infinity;
+
     canvas.addEventListener('pointerdown', event => this.start(event));
     canvas.addEventListener('pointermove', event => this.move(event));
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       canvas.addEventListener(type, event => this.end(event));
     }
-    const prevent = event => { if (event.cancelable) event.preventDefault(); };
+    const prevent = event => {
+      event.stopPropagation();
+      if (event.cancelable) event.preventDefault();
+    };
+    window.addEventListener('blur', () => this.finish());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.finish(); });
     for (const type of ['touchstart', 'touchmove', 'gesturestart', 'gesturechange', 'contextmenu']) {
       canvas.addEventListener(type, prevent, { passive: false });
     }
   }
 
   start(event) {
-    if (event.button !== 0) return;
-    if (event.pointerType === 'touch' &&
-        (performance.now() - this.lastPenAt < 480 || Math.max(event.width, event.height) > 28)) return;
+    if (event.pointerType !== 'touch' && event.button !== 0) return;
+    event.stopPropagation();
+    if (event.cancelable) event.preventDefault();
+    // Contact size varies by device. Let an actual pen take priority over a finger.
     if (this.active) {
       if (event.pointerType !== 'pen' || this.active.type !== 'touch') return;
       this.finish(false);
     }
-    event.preventDefault();
-    if (event.pointerType === 'pen') this.lastPenAt = performance.now();
-    const rect = this.canvas.getBoundingClientRect();
-    const { clientWidth, clientHeight, clientLeft, clientTop } = this.canvas;
-    if (!clientWidth || !clientHeight) return;
     const { w, h } = this.handlers.size();
-    this.active = { id: event.pointerId, type: event.pointerType || 'mouse', points: [],
-      originX: rect.left + clientLeft, originY: rect.top + clientTop, sx: w / clientWidth, sy: h / clientHeight, w, h };
+    if (!w || !h) return;
+    this.active = { id: event.pointerId, type: event.pointerType || 'mouse', points: [], w, h };
+    if (!this.measure()) { this.active = null; return; }
     try { this.canvas.setPointerCapture(event.pointerId); } catch { /* pointer not captured by the browser */ }
     this.handlers.start(this.active.type);
     this.enqueue(event);
+  }
+
+  measure() {
+    const rect = this.canvas.getBoundingClientRect();
+    const { clientWidth, clientHeight, clientLeft, clientTop, offsetWidth, offsetHeight } = this.canvas;
+    if (!rect.width || !rect.height || !clientWidth || !clientHeight) return false;
+    const scaleX = rect.width / offsetWidth, scaleY = rect.height / offsetHeight;
+    const stroke = this.active;
+    stroke.originX = rect.left + clientLeft * scaleX;
+    stroke.originY = rect.top + clientTop * scaleY;
+    stroke.sx = stroke.w / (clientWidth * scaleX);
+    stroke.sy = stroke.h / (clientHeight * scaleY);
+    return true;
   }
 
   enqueue(event, endpoint = false) {
@@ -59,8 +74,9 @@ class DodiStrokeInput {
 
   move(event) {
     if (event.pointerId !== this.active?.id) return;
-    event.preventDefault();
-    if (this.active.type === 'pen') this.lastPenAt = performance.now();
+    event.stopPropagation();
+    if (event.cancelable) event.preventDefault();
+    if (!this.measure()) return;
     const samples = event.getCoalescedEvents?.();
     if (samples?.length) for (const sample of samples) this.enqueue(sample);
     this.enqueue(event);
@@ -68,7 +84,8 @@ class DodiStrokeInput {
 
   end(event) {
     if (event.pointerId !== this.active?.id) return;
-    if (event.type === 'pointerup') this.enqueue(event, true);
+    event.stopPropagation();
+    if (event.type === 'pointerup' && this.measure()) this.enqueue(event, true);
     this.finish();
   }
 
@@ -85,9 +102,8 @@ class DodiStrokeInput {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
     if (commit) this.flush();
-    const { id, type } = this.active;
+    const { id } = this.active;
     this.active = null;
-    if (type === 'pen') this.lastPenAt = performance.now();
     try {
       if (this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id);
     } catch { /* capture may already have ended */ }

@@ -27,15 +27,17 @@ class SoundFX {
   init() {
     if (!this.ctx) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new AudioContext();
+      if (!AudioContext) return;
+      try { this.ctx = new AudioContext(); } catch { return; }
     }
     if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      this.ctx.resume().catch(() => {});
     }
   }
 
   playDraw() {
     this.init();
+    if (!this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -52,6 +54,7 @@ class SoundFX {
 
   playPop() {
     this.init();
+    if (!this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -69,6 +72,7 @@ class SoundFX {
 
   playBoing() {
     this.init();
+    if (!this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -88,6 +92,7 @@ class SoundFX {
   // 잔잔하고 은은한 글리터 크리스탈 차임
   playGlitterChime() {
     this.init();
+    if (!this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -194,6 +199,7 @@ class SoundFX {
   // 상호작용 원목 블록 딸깍 소리
   playWoodBlock() {
     this.init();
+    if (!this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -212,6 +218,7 @@ class SoundFX {
   // 폭신폭신 쿠션 스퀴시 소리
   playSquish() {
     this.init();
+    if (!this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -272,6 +279,7 @@ class SoundFX {
   // 화분 잎사귀 사각사각 소리
   playRustle() {
     this.init();
+    if (!this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -408,30 +416,50 @@ class DrawingCanvas {
   }
 
   initCanvasSize() {
-    const rect = this.container.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    this.canvas.width = rect.width * dpr;
-    this.canvas.height = rect.height * dpr;
-    this.ctx.scale(dpr, dpr);
-    this.ctx.lineCap = 'round';
-    this.ctx.lineJoin = 'round';
+    const width = Math.round(this.canvas.clientWidth * dpr);
+    const height = Math.round(this.canvas.clientHeight * dpr);
+    if (!width || !height) return;
+    if (this.dpr === dpr && width === this.canvas.width && height === this.canvas.height) return;
+    this.input?.finish();
+
+    // Fit from the last edited bitmap, never from an intermediate rotation frame.
+    if (this.hasDrawnAnything && !this.resizeSource) {
+      const source = document.createElement('canvas');
+      source.width = this.canvas.width;
+      source.height = this.canvas.height;
+      source.getContext('2d').drawImage(this.canvas, 0, 0);
+      this.resizeSource = source;
+      for (const stroke of this.history) stroke.beforeResize = stroke.placement;
+    }
+    this.canvas.width = width;
+    this.canvas.height = height;
+    const source = this.resizeSource;
+    if (source) {
+      const scale = Math.min(width / source.width, height / source.height);
+      const x = (width - source.width * scale) / 2, y = (height - source.height * scale) / 2;
+      this.ctx.drawImage(source, x, y, source.width * scale, source.height * scale);
+      for (const stroke of this.history) {
+        const base = stroke.beforeResize;
+        stroke.placement = { x: x + base.x * scale, y: y + base.y * scale, scale: base.scale * scale };
+      }
+    }
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.lineCap = this.ctx.lineJoin = 'round';
     this.dpr = dpr;
   }
 
   handleResize() {
-    this.input.finish();
-    const previousDensity = this.dpr;
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = this.canvas.width;
-    tempCanvas.height = this.canvas.height;
-    tempCanvas.getContext('2d').drawImage(this.canvas, 0, 0);
-
     this.initCanvasSize();
-    this.ctx.drawImage(tempCanvas, 0, 0, tempCanvas.width / previousDensity, tempCanvas.height / previousDensity);
   }
 
   bindEvents() {
-    window.addEventListener('resize', () => this.handleResize());
+    const resize = () => this.handleResize();
+    window.addEventListener('resize', resize);
+    if (window.ResizeObserver) {
+      this.resizeObserver = new ResizeObserver(resize);
+      this.resizeObserver.observe(this.canvas);
+    }
 
     this.input = new DodiStrokeInput(this.canvas, {
       size: () => ({ w: this.canvas.width / this.dpr, h: this.canvas.height / this.dpr }),
@@ -500,7 +528,7 @@ class DrawingCanvas {
     clearTimeout(this.typeTimer);
     this.stroke = {
       type, eraser: this.isEraser, rainbow: this.isRainbow, color: this.currentColor,
-      size: this.currentSize, tiles: new Map(), density: this.dpr, lastSound: performance.now()
+      size: this.currentSize, tiles: new Map(), placement: { x: 0, y: 0, scale: 1 }, lastSound: performance.now()
     };
     this.guide.style.opacity = '0';
     sfx.playDraw();
@@ -569,18 +597,24 @@ class DrawingCanvas {
 
   restoreStroke(stroke) {
     this.ctx.globalCompositeOperation = 'source-over';
+    const offset = stroke.placement;
+    this.ctx.save();
+    this.ctx.resetTransform();
     for (const { x, y, tile } of stroke.tiles.values()) {
-      const left = x / stroke.density, top = y / stroke.density;
-      const w = tile.width / stroke.density, h = tile.height / stroke.density;
+      const left = Math.round(offset.x + x * offset.scale), top = Math.round(offset.y + y * offset.scale);
+      const w = Math.round(offset.x + (x + tile.width) * offset.scale) - left;
+      const h = Math.round(offset.y + (y + tile.height) * offset.scale) - top;
       this.ctx.clearRect(left, top, w, h);
       this.ctx.drawImage(tile, left, top, w, h);
     }
+    this.ctx.restore();
   }
 
   endStroke(commit) {
     const stroke = this.stroke;
     this.stroke = null;
     if (commit) {
+      this.resizeSource = null;
       this.history.push(stroke);
       if (this.history.length >= this.maxHistory) this.history.shift();
       this.strokeCount++;
@@ -604,6 +638,7 @@ class DrawingCanvas {
 
   undo() {
     this.input.finish();
+    this.resizeSource = null;
     const stroke = this.history.pop();
     if (!stroke) {
       this.clearAll(false);
@@ -619,6 +654,7 @@ class DrawingCanvas {
 
   clearAll(playSound = true) {
     this.input.finish(false);
+    this.resizeSource = null;
     clearTimeout(this.typeTimer);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.history = [];

@@ -177,6 +177,11 @@ html, body {
 }
 
 #paintCanvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: auto;
+  overscroll-behavior: contain;
   position: absolute;
   width: 100%;
   height: 100%;
