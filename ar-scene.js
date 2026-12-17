@@ -786,6 +786,8 @@ class ARSceneRecognition {
       if (track) {
         if (track.seen > now || (box.approximate && !track.approximate)) continue;
         const renamed = track.label !== box.label;
+        // Two different bottles may occupy the very same detector box in consecutive frames.
+        if (renamed || now - track.seen > 900) track.registered = null;
         track.label = box.label;
         track.approximate = Boolean(box.approximate);
         const dt = Math.max(100, now - track.seen);

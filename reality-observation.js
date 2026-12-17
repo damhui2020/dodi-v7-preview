@@ -19,12 +19,15 @@ async function describeCameraObject(video, rect, signal) {
   const body = await new Promise(resolve => photo.toBlob(resolve, 'image/png'));
   if (!body || signal.aborted) return null;
   const response = await fetch('/api/reality/describe', { method: 'POST', body, signal });
-  return response.ok ? response.json() : null;
+  if (response.status === 422) return null;
+  if (!response.ok) throw new Error('Vision service unavailable');
+  return response.json();
 }
 
 class RealityObservation {
   constructor(ar) {
     this.ar = ar;
+    this.resetSession();
     this.bubble = document.createElement('button');
     this.bubble.type = 'button';
     this.bubble.className = 'character-speech reality-description';
@@ -34,7 +37,6 @@ class RealityObservation {
         this.typedAt = null;
         this.bubble.textContent = this.text;
       } else {
-        if (this.target) this.target.provisional = false;
         this.hideBubble();
       }
     });
@@ -43,60 +45,152 @@ class RealityObservation {
 
   get busy() { return Boolean(this.target); }
 
+  resetSession() {
+    this.samples = new Map();
+    this.spoken = new Map();
+    this.nextScan = this.nextVision = this.resumeAt = 0;
+    this.visionNotice = false;
+  }
+
+  notice(message) {
+    if (this.visionNotice) return;
+    this.visionNotice = true;
+    showToast(message);
+  }
+
   discover(hint) {
     const ar = this.ar;
     if (hint?.id == null || !ar.cameraReady) return;
     this.finish();
     const now = performance.now();
-    const track = ar.sceneObjects.find(item => item.id === hint.id);
+    const track = ar.sceneObjects.find(item => item.id === hint.id) || hint;
     this.target = {
-      id: hint.id, lastSeen: now, label: track?.label || hint.label, camera: ar.currentFacing,
-      product: observedProduct(track, now), velocity: { x: 0, y: 0 }
+      id: hint.id, lastSeen: now, label: track.label, camera: ar.currentFacing,
+      generation: ar.cameraGeneration, product: observedProduct(track, now),
+      velocity: { x: 0, y: 0 }, started: now
     };
-    this.analyze(this.target, track);
+    this.nextScan = 0;
   }
 
-  analyze(target, track) {
+  // Count independent camera measurements, not animation frames or predicted motion.
+  scan(now, view) {
     const ar = this.ar;
-    if (target.product || target.analysis || ar.describedObjects.has(target.id) ||
-        !track?.raw || track.approximate || ar.cameraFeed.readyState < 2 ||
-        /^(mouse|laptop|airpods case)$/.test(target.label) ||
-        document.documentElement.dataset.publicPreview === 'true') return;
+    if (now < this.nextScan) return;
+    this.nextScan = now + 95;
+    const choices = [];
+    for (const item of ar.sceneObjects) {
+      if (!item.raw || item.approximate || item.label === 'person') continue;
+      const box = ar.touchObjectBox(item, view, now, ar.currentFacing === 'user');
+      const seen = item.seen ?? item.placement?.measuredAt;
+      const score = item.score ?? item.placement?.score;
+      const product = observedProduct(item, now);
+      const generic = item.label === SCENE_GENERIC_OBJECT;
+      if (!box || !Number.isFinite(seen) || now - seen > 700 || (item.misses || 0) > 0 ||
+          !(score >= (product ? .43 : generic ? .72 : .60)) || Math.min(box.w, box.h) < 16) continue;
+      const kind = product ? item.registered.id : item.label;
+      let sample = this.samples.get(item.id);
+      if (!sample || sample.kind !== kind || seen - sample.seen > 850) {
+        sample = { kind, first: seen, seen, count: 1 };
+        this.samples.set(item.id, sample);
+      } else if (seen > sample.seen) {
+        sample.count++;
+        sample.seen = seen;
+      }
+      const distance = Math.hypot((box.x + box.w / 2 - view.x) / view.w - .5,
+        (box.y + box.h / 2 - view.y) / view.h - .5);
+      const rank = score * .62 + (.71 - distance) * .53 + (product ? .20 :
+        DODI_DEVICE_INFO[kind] ? .10 : generic ? -.18 : 0);
+      const ready = sample.count >= 2 && seen - sample.first >= (generic ? 700 : 420);
+      choices.push({ item, box, kind, product, rank, ready });
+    }
+    for (const [id, sample] of this.samples) if (now - sample.seen > 1800) this.samples.delete(id);
+    for (const [key, time] of this.spoken) if (now - time > 15000) this.spoken.delete(key);
+    choices.sort((a, b) => b.rank - a.rank);
+    const current = this.target;
+    const match = current && choices.find(c => c.item.id === current.id);
+    if (match?.ready && (match.product && current.product !== match.product || current.label !== match.item.label)) {
+      this.discover(match.item);
+      return;
+    }
+    if (current && !match && now - current.lastSeen < 540) return;
+    if (current && match && (!current.done || !this.bubble.hidden || now < current.restUntil)) return;
+    const best = choices.find(c => c.ready && c.item.id !== current?.id &&
+      !ar.describedObjects.has(c.item.id) && !this.spoken.has(c.kind) &&
+      !choices.some(other => other !== c && sceneOverlap(other.box, c.box) > .68 &&
+        (other === match || other.product && !c.product || c.kind === SCENE_GENERIC_OBJECT && other.kind !== c.kind)));
+    if (best) {
+      this.discover(best.item);
+      this.ar.aimAtSceneObject({ box: best.box });
+    } else if (!current && choices[0]) {
+      ar.aimAtSceneObject({ box: choices[0].box });
+    }
+  }
+
+  analyze(target, track, now) {
+    const ar = this.ar;
+    if (target.product || target.analysis || target.done || !track?.raw || track.approximate ||
+        ar.cameraFeed.readyState < 2 || now < this.nextVision) return;
+    if (document.documentElement.dataset.publicPreview === 'true') {
+      target.offline = true;
+      this.notice('공개판에서는 기기에서 사물을 찾아요. 추가 설명은 발표 PC의 AI 연결용 링크에서 들을 수 있어요.');
+      return;
+    }
     const controller = target.analysis = new AbortController();
-    // Capture before the character moves, and let local inference run during the peel and walk.
     target.pending = true;
-    const timer = setTimeout(() => controller.abort(), 106000);
-    const now = performance.now();
+    this.nextVision = now + 1500;
+    const timer = setTimeout(() => controller.abort(new DOMException('Vision timeout', 'TimeoutError')), 106000);
+    const video = ar.cameraFeed;
+    const source = video.videoWidth + 'x' + video.videoHeight;
     const visual = track.visual && now - track.visual.seen < 300 ? track.visual.rect : null;
     const rect = (track.flowPlacement && track.flow?.rect) || visual || track.raw;
-    describeCameraObject(ar.cameraFeed, rect, controller.signal).then(result => {
-      if (this.target !== target || !result) return;
-      // A read label can confirm a bottle, but cannot replace a different tracked object.
+    describeCameraObject(video, rect, controller.signal).then(result => {
+      const at = performance.now();
+      const live = ar.sceneObjects.find(item => item.id === target.id);
+      if (this.target !== target || controller.signal.aborted || !result || !ar.cameraReady ||
+          ar.cameraGeneration !== target.generation || ar.currentFacing !== target.camera ||
+          source !== video.videoWidth + 'x' + video.videoHeight || !live || live.label !== target.label ||
+          observedProduct(live, at) || !ar.touchObjectBox(live, ar.cameraViewport, at, target.camera === 'user') ||
+          at - (live.seen ?? live.placement.measuredAt) > 700) return;
       if ((target.label === 'bottle' || target.label === SCENE_GENERIC_OBJECT) &&
-          Object.hasOwn(DODI_REGISTERED_OBJECTS, result.registeredId) &&
-          DODI_REGISTERED_OBJECTS[result.registeredId].label === 'bottle') {
-        target.product ??= DODI_REGISTERED_OBJECTS[result.registeredId];
+          Object.hasOwn(DODI_REGISTERED_OBJECTS, result.registeredId)) {
+        target.product = DODI_REGISTERED_OBJECTS[result.registeredId];
       }
       if (typeof result.text === 'string' && result.text.length <= 130 &&
           (target.label !== 'bottle' || /^(병|물병|음료병|보리차병|음료수병)$/.test(result.name?.replace(/\s/g, '') || ''))) {
         target.text = result.text;
       }
-    }).catch(() => {}).finally(() => {
+    }).catch(() => {
+      if (this.target === target && !target.product && (!controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError')) {
+        target.offline = true;
+        this.nextVision = performance.now() + 6000;
+        this.notice('AI 서버에 연결하지 못했어요. 기기에서 확인한 사물만 설명할게요.');
+      }
+    }).finally(() => {
       clearTimeout(timer);
       target.pending = false;
     });
   }
 
   update(now, elapsed) {
-    const { ar, target } = this;
-    if (!target) return false;
-    if (!ar.cameraReady || ar.currentFacing !== target.camera) {
-      this.finish();
+    const ar = this.ar;
+    const view = ar.cameraViewport;
+    if (!ar.useCamera || !ar.cameraReady) {
+      if (this.target) this.finish();
       return false;
     }
-    const view = ar.cameraViewport;
-    if (!ar.peelCompleted || !view?.w || !view.h || ar.activeGesture || ar.pinchStartDistance) return false;
-    target.approachUntil ??= now + 1400;
+    if (!ar.peelCompleted || !view?.w || !view.h || ar.activeGesture || ar.pinchStartDistance ||
+        ar.touchMove || now < this.resumeAt) return true;
+    if (this.target && (ar.currentFacing !== this.target.camera || ar.cameraGeneration !== this.target.generation)) this.finish();
+    this.scan(now, view);
+    const target = this.target;
+    if (!target) {
+      if (now >= (this.lookAt || 0) && !ar.sceneObjects.length) {
+        this.lookAt = now + 1900;
+        this.lookRight = !this.lookRight;
+        ar.aimAtSceneObject({ box: { x: view.x + view.w * (this.lookRight ? .82 : .18), y: view.y + view.h * .45, w: 1, h: 1 } });
+      }
+      return true;
+    }
     const mirrored = target.camera === 'user';
     const track = ar.sceneObjects.find(item => item.id === target.id);
     const live = ar.touchObjectBox(track, view, now, mirrored);
@@ -107,21 +201,22 @@ class RealityObservation {
     const box = live || (estimate?.w >= 8 && estimate?.h >= 8 ? estimate : null);
     if (!box) {
       this.stopWalking();
-      const actor = this.screenPosition();
-      this.present(now, target, false);
-      this.updateBubble(now, view, { x: actor.x, y: actor.y, w: 0, h: 0 }, actor);
-      if (now - target.lastSeen > 1200 && this.bubble.hidden && ar.describedObjects.has(target.id)) {
-        this.finish();
-        return false;
-      }
+      if (now - target.lastSeen > 720) this.finish();
       return true;
     }
     if (live) target.lastSeen = now;
-    if (!target.product) {
-      target.product = observedProduct(track, now);
+    const sample = this.samples.get(target.id);
+    const confirmed = sample && sample.count >= 2 && sample.seen - sample.first >= 360;
+    if (!target.product && live) {
+      target.product = observedProduct(track, now) || DODI_DEVICE_INFO[target.label];
       if (target.product && target.pending) target.analysis.abort();
     }
-    target.label = track?.label || target.label;
+    if (!confirmed && !target.initialized) {
+      ar.aimAtSceneObject({ box });
+      if (now - target.started > 2100) this.finish();
+      return true;
+    }
+    if (live && confirmed && track.label === target.label) this.analyze(target, track, now);
     if (!target.initialized) {
       target.initialized = true;
       target.parallax = { ...ar.deviceParallax };
@@ -130,7 +225,7 @@ class RealityObservation {
       ar.stopMotion();
       ar.charVel.x = ar.charVel.y = 0;
     }
-    this.analyze(target, track);
+
     ar.charPos.x += target.parallax.x - ar.deviceParallax.x;
     ar.charPos.y += target.parallax.y - ar.deviceParallax.y;
     Object.assign(target.parallax, ar.deviceParallax);
@@ -169,7 +264,7 @@ class RealityObservation {
       else ar.bodyWrapper.classList.add('is-walking');
       target.walking = ar.explorationWalking = true;
     }
-    this.present(now, target, Boolean(live && (arrived || !next)));
+    if (live && confirmed && track.label === target.label && (arrived || !next)) this.present(now, target, arrived);
     this.updateBubble(now, view, box, position);
     return true;
   }
@@ -183,19 +278,20 @@ class RealityObservation {
     const { ar } = this;
     const known = (AR_EXPLORATION_LABELS[target.label] || SCENE_ITEMS[target.label])?.[1];
     const text = target.product?.speech || target.text || known;
-    if (ar.describedObjects.has(target.id)) {
-      if (target.provisional && !this.bubble.hidden && (target.product || target.text) && this.text !== text) {
-        target.provisional = false;
-        this.speak(now, text);
-      }
-      return;
-    }
-    if (!besideObject && now < target.approachUntil) return;
-    if (!text && target.pending && now < target.approachUntil + 850) return;
+    if (target.done) return;
+    target.arrival ??= now;
+    if (!text && !target.analysis && !target.offline) return;
+    if (target.pending && now - target.arrival < (known ? 1900 : 12000)) return;
+    const kind = this.samples.get(target.id)?.kind || target.label;
+    const duplicate = this.spoken.has(kind) || (ar.describedObjects.has(target.id) && !target.product);
+    target.done = true;
+    target.restUntil = now + 900;
     ar.describedObjects.add(target.id);
     ar.visitedObjects.add(target.id);
-    target.provisional = Boolean(!text && target.pending);
-    this.speak(now, text || '어떤 물건인지 확실하지 않아. 같이 살펴볼까?', besideObject, !target.provisional);
+    this.spoken.set(kind, now);
+    if (duplicate) return;
+    this.speak(now, text || (target.offline ? 'AI 연결이 없어 이 물건은 아직 잘 모르겠어.' :
+      '어떤 물건인지 확실하지 않아. 같이 살펴볼까?'), besideObject, Boolean(text));
   }
 
   stopWalking() {
@@ -225,7 +321,8 @@ class RealityObservation {
 
   updateBubble(now, view, box, position) {
     if (this.bubble.hidden) return;
-    if (now >= this.dismissAt) {
+    const reading = this.utterance && this.ar.objectUtterance === this.utterance;
+    if (now >= this.dismissAt && !reading) {
       this.hideBubble();
       return;
     }
@@ -261,6 +358,7 @@ class RealityObservation {
 
   finish() {
     this.target?.analysis?.abort();
+    this.samples.clear();
     this.stopWalking();
     this.hideBubble();
     if (this.target?.initialized && this.ar.characterMesh) this.ar.characterMesh.sceneAim = null;

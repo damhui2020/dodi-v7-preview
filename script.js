@@ -1689,7 +1689,7 @@ class ARSimulator {
         this.touchMove?.targetId ?? this.realityObservation?.target?.id ?? this.carriedObject.lock?.sourceId ??
         this.sceneVisit ?? this.observedObject ??
         this.followedObject?.id ?? this.revealFit?.id;
-      this.scene.sample(this.cameraFeed, performance.now(), focus, this.objectHands, seek || this.isSpawning, this.isHandProcessing);
+      this.scene.sample(this.cameraFeed, performance.now(), focus, this.objectHands, seek || this.isSpawning || this.peelCompleted, this.isHandProcessing);
       this.sceneSampleTimer = setTimeout(sample, 28);
     };
     this.sceneSampleTimer = setTimeout(sample, 0);
@@ -1845,6 +1845,7 @@ class ARSimulator {
     this.preparedReveal = null;
     this.interruptSceneVisit();
     this.describedObjects.clear();
+    this.realityObservation?.resetSession();
     this.visitedObjects.clear();
     this.peelCompleted = false;
     this.photoInviteShown = false;
@@ -3335,6 +3336,7 @@ class ARSimulator {
     this.explorationWalking = false;
     if (this.characterMesh) this.characterMesh.strideRate = 1;
     this.nextSceneVisit = performance.now() + 450;
+    if (this.realityObservation) this.realityObservation.resumeAt = this.nextSceneVisit;
   }
 
   updateTouchMove(now, elapsed) {
@@ -4061,7 +4063,7 @@ class ARSimulator {
     };
     this.objectSpeechTimer = setTimeout(() => {
       if (this.objectUtterance === utterance) this.cancelObjectSpeech();
-    }, 9000);
+    }, Math.max(9000, text.length * 235));
     try {
       synthesis.speak(utterance);
     } catch {
@@ -5048,7 +5050,6 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const collection = new DrawingSpace(openSavedCharacter);
   ar.realityObservation = new RealityObservation(ar);
-  installExhibitionDrawing(ar, collection.store);
   const book = new AdventureBook(document.getElementById('adventure-book'), collection.store);
   ar.adventureBook = book;
   if (diaryParent) {

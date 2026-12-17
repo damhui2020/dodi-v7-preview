@@ -1,10 +1,18 @@
 const DODI_REGISTERED_OBJECTS = Object.freeze({
   vita500: { name: '비타500', label: 'bottle', material: '유리',
-    speech: '이건 유리병이야! 음료를 담을 수 있고, 단단하지만 떨어뜨리면 깨질 수도 있어.' },
+    speech: '이건 비타500이야! 유리로 만든 병에 음료가 들어 있어. 유리는 떨어뜨리면 깨질 수 있으니까 조심해!' },
   haneulbori: { name: '하늘보리', label: 'bottle', material: 'PET 플라스틱',
-    speech: '이건 플라스틱병이야! 가볍고 보리차를 담을 수 있어.' },
+    speech: '이건 하늘보리야! 가벼운 페트병에 보리차가 들어 있어. 페트는 플라스틱의 한 종류야.' },
   'airpods-case': { name: '무선 이어폰 충전 케이스', label: 'airpods case', material: '플라스틱과 내부 전자 부품',
-    speech: '이건 무선 이어폰을 충전하는 케이스야! 이어폰을 보관하고 충전할 수 있어.' }
+    speech: '이건 에어팟 충전 케이스야! 뚜껑을 열고 무선 이어폰을 넣으면 보관하고 충전할 수 있어.' }
+});
+
+// Classes supplied by the camera detector, without a brand-specific photo match.
+const DODI_DEVICE_INFO = Object.freeze({
+  mouse: { name: '마우스', speech: '이건 마우스야! 움직이면 화면의 화살표가 따라와. 버튼을 눌러 그림을 선택할 수 있어.' },
+  laptop: { name: '노트북', speech: '이건 노트북이야! 화면을 펼쳐서 그림을 그리거나 공부하고, 친구와 이야기도 나눌 수 있어.' },
+  tv: { name: '화면', speech: '이건 화면이야! 컴퓨터나 텔레비전에 연결된 화면으로 글과 그림, 영상을 볼 수 있어.' },
+  computer: { name: '컴퓨터', speech: '이건 컴퓨터야! 키보드와 마우스로 글을 쓰거나 그림을 그릴 수 있어.' }
 });
 
 const DODI_REFERENCE_GRID = 30;
