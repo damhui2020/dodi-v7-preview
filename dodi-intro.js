@@ -113,7 +113,7 @@ function connectDodiV6(frame, routes) {
           image.classList.remove('room-illustration');
           image.src = original;
         }, { once: true });
-        image.src = `dodi-room-illustrations/${key}.png`;
+        image.src = `/dodi-room-illustrations/${key}.png`;
       }
       card.addEventListener('click', event => {
         if (event.isTrusted) routes[key](card);
@@ -159,6 +159,7 @@ function frameDodiDrawing(image, index) {
     const enlarged = preview.querySelector('img');
     enlarged.src = image.src;
     enlarged.alt = image.alt;
+    installExhibitionShare(image, image.dataset.originalDrawing === 'true');
     preview.showModal();
     preview.addEventListener('close', () => {
       enlarged.removeAttribute('src');
@@ -193,6 +194,7 @@ async function openDodiGallery(store, opener, chooseCharacter) {
       const tile = document.createElement('li');
       const image = document.createElement('img');
       image.src = record.dataUrl;
+      image.dataset.originalDrawing = String(record.kind !== 'reality-object');
       image.alt = record.kind === 'reality-object' ? record.label || '그림 사물' : `그림 친구 ${index + 1}`;
       image.loading = 'lazy';
       if (choosing) {

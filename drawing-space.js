@@ -113,14 +113,6 @@ class DrawingSpace {
     }
   }
 
-  async discoverObject(dataUrl, label) {
-    const record = { id: adventureId(), kind: 'reality-object', label, dataUrl,
-      createdAt: Date.now(), spacePosition: this.randomPoint() };
-    await this.store.add(record);
-    if (this.visible) this.addActor(record);
-    return record;
-  }
-
   async savePose(id, posePromise) {
     const { pose, state } = await posePromise;
     await this.store.update(id, { pose, poseState: state });

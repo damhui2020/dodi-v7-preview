@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="drawing-space.css">
   <link rel="stylesheet" href="dodi.css">
   <link rel="stylesheet" href="adventure-book.css">
+  <link rel="stylesheet" href="exhibition-mobile.css">
 </head>
 <body>
 
@@ -334,12 +335,6 @@
 
     <!-- AR 무대 공간 (은은한 글리터 힌트 & 살아있는 캐릭터) -->
     <div id="ar-stage">
-      <canvas id="reality-drawing" hidden aria-hidden="true"></canvas>
-      <div id="reality-selection" hidden>
-        <div class="reality-selection-tools"><p>사물을 터치하거나 테두리 바깥을 감싸도록 드래그해 보세요.</p>
-          <button id="btn-reality-close" class="ar-btn" type="button">취소</button></div>
-        <div id="reality-selection-box" hidden></div>
-      </div>
 
       <!-- 실제 사물 표면에 깃든 불규칙한 미세 빛 입자 (JS에서 자연스럽게 배치) -->
       <div id="ar-hint-glitter" class="surface-glitter-field hidden" title="반짝이는 곳을 살며시 터치해보세요!"></div>
@@ -412,9 +407,7 @@
       <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-pencil"/></svg>
       <span>그림일기 쓰기</span>
     </button>
-    <button id="btn-reality-drawing" class="ar-tool-btn" type="button" aria-controls="reality-selection" aria-expanded="false" hidden disabled>
-      <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-pencil"/></svg><span>사물 그림화</span>
-    </button>
+    <button type="button" id="exhibition-illustrate" class="ar-btn" hidden>사물 그림화</button>
     <footer class="ar-toolbar">
       <button id="btn-action-wave" class="ar-tool-btn" title="손 흔들기 인사">
         <svg class="dodi-icon" aria-hidden="true"><use href="#dodi-wave"/></svg> <span>인사</span>
@@ -498,7 +491,7 @@
   <ul id="dodi-gallery-drawings" aria-label="저장된 그림"></ul>
 </dialog>
 <dialog id="dodi-gallery-picture" class="dodi-gallery-picture" aria-label="전시된 그림 크게 보기">
-  <form method="dialog"><button class="btn-album-action" autofocus>닫기</button></form>
+  <form method="dialog"><button type="button" id="exhibition-share" class="btn-album-action" hidden>그림 공유</button><button class="btn-album-action" autofocus>닫기</button></form>
   <img alt="">
 </dialog>
 <dialog id="adventure-book" class="adventure-book" aria-label="나와 친구의 그림일기"></dialog>
@@ -526,6 +519,8 @@
 <!-- 핵심 스크립트 연결 -->
 <script src="animated-character.js"></script>
 <script src="drawing-space.js"></script>
+<script src="registered-object-references.js"></script>
+<script src="registered-objects.js"></script>
 <script src="ar-scene.js"></script>
 <script src="ar-space.js"></script>
 <script src="ar-object-exploration.js"></script>
@@ -534,7 +529,8 @@
 <script src="adventure-ink.js"></script>
 <script src="adventure-photo.js"></script>
 <script src="adventure-book.js"></script>
-<script src="reality-drawing.js"></script>
+<script src="reality-observation.js"></script>
+<script src="exhibition.js"></script>
 <script src="script.js"></script>
 
 </body>

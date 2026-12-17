@@ -16,6 +16,8 @@ const SCENE_ITEMS = {
   'cell phone': ['휴대폰', '이건 휴대폰이야! 전화하거나 사진을 찍을 수 있어.'],
   laptop: ['노트북', '이건 노트북이야! 글을 쓰거나 그림을 그릴 수 있어.'],
   mouse: ['마우스', '이건 마우스야! 화면의 화살표를 움직일 수 있어.'],
+  tv: ['화면', '이건 화면이야! 그림이나 글자를 크게 볼 수 있어.'],
+  'airpods case': ['무선 이어폰 충전 케이스', '이건 무선 이어폰을 보관하고 충전하는 케이스야!'],
   keyboard: ['키보드', '이건 키보드야! 버튼을 눌러 글자를 쓸 수 있어.'],
   suitcase: ['여행 가방', '이건 여행 가방이야! 여행에 필요한 물건을 담을 수 있어.'],
   'potted plant': ['화분', '이건 화분이야! 식물이 자라는 작은 집 같아.'],
@@ -38,7 +40,7 @@ function sceneOverlap(a, b) {
 }
 
 const SCENE_GENERIC_OBJECT = 'object';
-const SCENE_LOCALIZER = new URL('model-runtime/mobile-object-localizer-v1.tflite', document.baseURI).href;
+const SCENE_LOCALIZER = 'model-runtime/mobile-object-localizer-v1.tflite';
 const SCENE_FULL_FRAME = { x: 0, y: 0, w: 1, h: 1 };
 const SCENE_COCO_CLASSES = [
   'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat', 'traffic light',
@@ -77,14 +79,14 @@ class ARSampleRate {
   read(now) { return now - (this.from ?? -Infinity) < 1350 ? this.value : null; }
 }
 
-function sceneDetectionBox({ categories, boundingBox }, width, height, crop, localizing = false) {
+function sceneDetectionBox({ categories, boundingBox }, width, height, crop, localizing = false, referenceOnly = false) {
   const detection = categories?.[0];
   if (!boundingBox || !Number.isFinite(detection?.score)) return [];
   const name = detection.categoryName;
-  if (!localizing && !Object.hasOwn(SCENE_ITEMS, name) && name !== 'person') return [];
+  if (!localizing && !Object.hasOwn(SCENE_ITEMS, name) && name !== 'person' && !(referenceOnly && name === 'remote')) return [];
   // Both Lite0 variants classified a photographed earbud case as a mouse (up to 0.875).
   // Keep that ambiguous result in the generic localizer path.
-  if (!localizing && name === 'mouse' && detection.score < .90) return [];
+  if (!localizing && name === 'mouse' && detection.score < (referenceOnly ? .57 : .90)) return [];
   const label = localizing ? SCENE_GENERIC_OBJECT : name;
   const { originX, originY, width: w, height: h } = boundingBox;
   const rect = sceneIntersect({
@@ -206,6 +208,8 @@ class ARSceneRecognition {
     this.textureFrame.width = 128;
     this.textureFrame.height = 96;
     this.textureContext = this.textureFrame.getContext('2d', { willReadFrequently: true });
+    this.registrationFrame = document.createElement('canvas');
+    this.registrationContext = this.registrationFrame.getContext('2d', { willReadFrequently: true });
     this.workers = new Map();
     this.useDetectorWorker = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
     this.frameGeneration = 0;
@@ -219,6 +223,8 @@ class ARSceneRecognition {
     this.cameraFrameNumber = null;
     this.tracks = [];
     this.nextSample = 0;
+    this.nextRegistration = 0;
+    this.nextRegistrationLocalization = 0;
     this.lastLocalizerFrame = -1;
     this.nextClassification = 0;
     this.nextSegmentation = 0;
@@ -372,7 +378,11 @@ class ARSceneRecognition {
       !track.approximate && track.misses === 0 && now - track.seen < 400 && track.rawScore >= 0.56 &&
       (!hand || this.handNearBox(hand, track.raw)));
     const known = named.some(track => track.hits >= 2 || track.rawScore >= .82);
-    const needsLocalization = handFocus || !known || selected?.label === SCENE_GENERIC_OBJECT;
+    const regularLocalization = handFocus || !known || selected?.label === SCENE_GENERIC_OBJECT;
+    const registrationLocalization = seek && typeof dodiMatchRegistered === 'function' &&
+      this.detectorFrameCount >= 2 && now >= this.nextRegistrationLocalization &&
+      !this.tracks.some(track => track.label === 'airpods case' && now - track.seen < 550);
+    const needsLocalization = regularLocalization || registrationLocalization;
     if ((this.detectorFrameCount >= 2 && needsLocalization || this.status === 'unavailable') && !this.localizerStatus) {
       if (useWorker && this.workers.get('object-localizer') !== null) {
         this.localizerStatus = 'loading';
@@ -429,6 +439,16 @@ class ARSceneRecognition {
       }
       this.frameContext.drawImage(video, crop.x * video.videoWidth, crop.y * video.videoHeight,
         sourceW, sourceH, 0, 0, width, height);
+      let registration;
+      if (typeof dodiMatchRegistered === 'function' && now >= this.nextRegistration) {
+        this.nextRegistration = now + 120;
+        const target = this.registrationFrame;
+        const scale = Math.min(1, 360 / Math.max(width, height));
+        target.width = Math.max(1, Math.round(width * scale));
+        target.height = Math.max(1, Math.round(height * scale));
+        this.registrationContext.drawImage(input, 0, 0, target.width, target.height);
+        registration = this.registrationContext.getImageData(0, 0, target.width, target.height);
+      }
 
       const accept = ({ detections, inferenceMs, precision }) => {
         const completed = performance.now();
@@ -439,8 +459,31 @@ class ARSceneRecognition {
         }
         if (!locate) this.lastDetection = completed;
         if (locate) this.localizerInferenceMs = inferenceMs;
-        const boxes = detections.flatMap(result => sceneDetectionBox(result, width, height, crop, locate));
-        const accepted = locate ? boxes.filter(box => !recentHands.some(points => this.coversHand(box.rect, points))) : boxes;
+        let boxes = detections.flatMap(result => sceneDetectionBox(result, width, height, crop, locate));
+        if (registration) {
+          const probes = locate ? boxes : detections.flatMap(result => sceneDetectionBox(result, width, height, crop, false, true));
+          const eligible = probes.filter(box => [SCENE_GENERIC_OBJECT, 'bottle', 'mouse', 'remote'].includes(box.label));
+          for (const probe of eligible.slice(0, 4)) {
+            const rect = { x: (probe.rect.x - crop.x) / crop.w, y: (probe.rect.y - crop.y) / crop.h,
+              w: probe.rect.w / crop.w, h: probe.rect.h / crop.h };
+            const match = dodiMatchRegistered(registration, rect, probe.label);
+            if (match) {
+              const { label } = DODI_REGISTERED_OBJECTS[match.id];
+              const replacement = { ...probe, label, registered: match, score: Math.max(probe.score, .87) };
+              boxes = boxes.filter(box => sceneOverlap(box.rect, probe.rect) < .80 ||
+                (!box.registered && !eligible.some(item => item.label === box.label)));
+              boxes.push(replacement);
+            } else if (probe.label === 'mouse' && probe.score >= .75 && probe.score < .90 &&
+                rect.h * registration.height > rect.w * registration.width * 1.18) {
+              boxes.push(probe); // Upright elongated mouse proposals are distinct from the rounded case.
+            }
+            if (!match) {
+              const checked = boxes.find(box => box.label === probe.label && sceneOverlap(box.rect, probe.rect) >= .90);
+              if (checked) checked.referenceChecked = true;
+            }
+          }
+        }
+        const accepted = locate ? boxes.filter(box => box.registered || !recentHands.some(points => this.coversHand(box.rect, points))) : boxes;
         this.debugDetection = { input: crop === SCENE_FULL_FRAME ? 'full' : (hand ? 'hand ROI' : 'crop'),
           width, height, model: locate ? 'Mobile Object Localizer v1' :
           'EfficientDet-Lite' + (detail ? '2' : '0') + ' ' + (precision || 'float32') + ' v1',
@@ -468,6 +511,7 @@ class ARSceneRecognition {
         accept({ detections, inferenceMs: performance.now() - start, precision: this.precision });
       }
       if (locate) {
+        if (!regularLocalization) this.nextRegistrationLocalization = now + 650;
         if (followup && this.locationFollowup === followup) this.locationFollowup = null;
         this.lastLocalizerFrame = frame;
         this.localizerFrameCount++;
@@ -776,6 +820,14 @@ class ARSceneRecognition {
           firstSeen: now, firstDetectedAt: completed, detectedAt: completed,
           raw: box.rect, rawScore: box.score, rect: { ...box.rect }, approximate: Boolean(box.approximate) };
         this.tracks.push(track);
+      }
+      if (box.registered) {
+        const prior = track.registered;
+        track.registered = { id: box.registered.id, seen: now,
+          hits: prior?.id === box.registered.id && now - prior.seen <= 720 ? prior.hits + 1 : 1, misses: 0 };
+      } else if (!box.approximate && track.registered) {
+        if (box.referenceChecked) track.registered.misses++;
+        if (track.registered.misses >= 2 || now - track.registered.seen > 720) track.registered = null;
       }
       matched.add(track.id);
     }

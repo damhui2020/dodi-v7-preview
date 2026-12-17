@@ -1,0 +1,83 @@
+#ar-view #exhibition-illustrate {
+  position: absolute;
+  bottom: calc(91px + env(safe-area-inset-bottom, 0px));
+  left: max(14px, env(safe-area-inset-left));
+  min-height: 46px;
+  z-index: 54;
+  background: #fff0c9;
+  border: 1px solid #bba36e;
+}
+
+#ar-view #exhibition-illustrate[hidden],
+#exhibition-share[hidden],
+.exhibition-sticker-actions[hidden] { display: none; }
+#ar-view #exhibition-illustrate[aria-pressed="true"] { outline: 2px dashed #725e24; }
+
+.exhibition-sticker {
+  position: absolute;
+  height: auto;
+  z-index: 35;
+  pointer-events: none;
+  filter: drop-shadow(1px 4px 5px #33211155);
+  transform-origin: left center;
+  animation: exhibition-peel 760ms ease both;
+}
+.exhibition-sticker.mirrored { scale: -1 1; transform-origin: center; }
+@keyframes exhibition-peel {
+  from { clip-path: inset(0 100% 0 0); transform: perspective(560px) rotateY(-42deg); }
+  to { clip-path: inset(0); transform: perspective(560px) rotateY(0); }
+}
+.exhibition-sticker-actions {
+  position: absolute;
+  z-index: 42;
+  inset: auto max(12px, env(safe-area-inset-right)) calc(158px + env(safe-area-inset-bottom, 0px)) auto;
+  display: flex;
+  gap: 6px;
+}
+.exhibition-sticker-actions .ar-btn, #exhibition-share { min-height: 44px; }
+#dodi-gallery-picture form { display: flex; gap: 8px; justify-content: end; }
+
+@media (max-width: 600px), (max-height: 480px) and (pointer: coarse) {
+  html[data-public-preview] #app-container { height: 100dvh; }
+  #drawing-view .app-header {
+    padding-top: max(5px, env(safe-area-inset-top));
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  #drawing-view .header-actions > button { min-height: 44px; min-width: 44px; }
+  #drawing-view .palette-container { touch-action: pan-x; }
+  #drawing-view .color-swatch { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+  #drawing-view .tool-group button { min-width: 44px; min-height: 44px; }
+  #ar-view .ar-header {
+    left: 0; right: 0; top: 0;
+    padding: max(6px, env(safe-area-inset-top)) max(7px, env(safe-area-inset-right)) 4px max(7px, env(safe-area-inset-left));
+  }
+  #ar-view .dodi-ar-steps { display: none; }
+  #ar-view .ar-top-controls { gap: 3px; }
+  #ar-view .ar-top-controls .ar-btn { min-height: 44px; min-width: 44px; }
+  #ar-view #exhibition-illustrate, #ar-view .book-ar-button {
+    min-height: 46px; min-width: 0; font-size: 14px; padding: 5px 9px;
+    bottom: calc(77px + env(safe-area-inset-bottom, 0px));
+  }
+  #ar-view .book-ar-button .dodi-icon { width: 18px; height: 18px; }
+  #ar-view .ar-toolbar .ar-tool-btn { min-height: 44px; }
+  #ar-view .ar-top-controls .ar-btn .dodi-icon { flex-shrink: 0; }
+  #dodi-gallery, #dodi-gallery-picture, .adventure-book { touch-action: pan-y; }
+}
+
+@media (max-width: 360px) {
+  #ar-view .ar-toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #ar-view #exhibition-illustrate, #ar-view .book-ar-button {
+    bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+  }
+  .exhibition-sticker-actions { bottom: calc(174px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-height: 480px) and (pointer: coarse) {
+  #drawing-view .app-header { flex-wrap: nowrap; }
+  #drawing-view .header-actions { width: auto; }
+  #drawing-view .drawing-toolbar { flex-direction: row; }
+  #drawing-view .palette-container { min-width: 0; }
+  #drawing-view .tool-group { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exhibition-sticker { animation: none; }
+}

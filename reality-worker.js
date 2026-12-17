@@ -73,7 +73,143 @@ function maskComponents(mask, w, h, seed) {
   return { labels, components };
 }
 
-function objectMask(mask, { w, h, region, seed, visible, manualBox, directTouch }, model) {
+// Normalized edge landmarks read from the registered reference crops. These
+// constrain where we look for a live boundary, never supply output pixels.
+const PRODUCT_PROFILES = {
+  vita500: [[[0,.33,.84],[.035,.29,.91],[.15,.26,.91],[.20,.33,.85],[.32,.19,.91],
+    [.47,.08,.98],[.85,.05,.97],[.94,.06,.92],[.99,.23,.80],[1,.34,.69]]],
+  haneulbori: [[[0,.30,.68],[.02,.25,.73],[.09,.25,.74],[.13,.32,.70],[.17,.17,.85],
+    [.23,.04,.97],[.30,.02,.99],[.88,.02,.99],[.97,.06,.95],[1,.24,.72]]],
+  'airpods-case': [
+    [[0,.60,.84],[.04,.43,.92],[.14,.19,.97],[.25,.05,.99],[.47,.02,1],
+      [.72,.07,.96],[.87,.13,.83],[.97,.21,.59],[1,.31,.45]],
+    [[0,.29,.73],[.05,.14,.86],[.17,.04,.95],[.36,.01,.99],
+      [.68,.02,.99],[.86,.08,.94],[.96,.20,.82],[1,.35,.66]]
+  ]
+};
+
+function profileRow(profile, v, mirrored) {
+  const i = profile.findIndex(row => row[0] >= v);
+  if (i < 1) return null;
+  const [av, al, ar] = profile[i - 1], [bv, bl, br] = profile[i];
+  const t = (v - av) / (bv - av);
+  const left = al + (bl - al) * t, right = ar + (br - ar) * t;
+  return mirrored ? [1 - right, 1 - left] : [left, right];
+}
+
+function fitProductProfile(mask, { pixels, w, h, region, product }) {
+  const profiles = PRODUCT_PROFILES[product.id];
+  if (!profiles || product.shape === 'bottle' && region.h < region.w * 1.45) return null;
+  const read = (x, y) => Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)));
+  const edgeGap = Math.max(2, region.w * .045);
+  let best = null;
+  for (const profile of profiles) for (const mirrored of product.shape === 'case' ? [false, true] : [false]) {
+    const upright = product.shape === 'bottle';
+    for (const dx of [-.045, 0, .045]) for (const dy of upright ? [-.012, 0, .016] : [-.03, 0, .03]) {
+      for (const sx of [.9, 1, 1.075]) for (const sy of upright ? [.99, 1.02, 1.05] : [.95, 1, 1.05]) {
+        const pw = region.w * sx, ph = region.h * sy;
+        const x = region.x + (region.w - pw) / 2 + dx * region.w;
+        const y = region.y + (region.h - ph) / 2 + dy * region.h;
+        let coverage = 0, score = 0;
+        for (let row = 1; row < 20; row++) {
+          const v = row / 20, line = profileRow(profile, v, mirrored), py = y + ph * v;
+          const left = x + pw * line[0], right = x + pw * line[1];
+          coverage += mask[read((left + right) / 2, py)];
+          for (const [boundary, direction] of [[left, 1], [right, -1]]) {
+            const inner = read(boundary + edgeGap * direction, py), outer = read(boundary - edgeGap * direction, py);
+            const contrast = Math.abs(pixels[4 * inner] - pixels[4 * outer]) +
+              Math.abs(pixels[4 * inner + 1] - pixels[4 * outer + 1]) + Math.abs(pixels[4 * inner + 2] - pixels[4 * outer + 2]);
+            score += mask[inner] * (1.1 + Math.min(contrast / 150, .65)) - mask[outer] * .65;
+          }
+        }
+        score += coverage * 2 - (Math.abs(dx) + Math.abs(dy) + Math.abs(1 - sx) + Math.abs(1 - sy)) * 22;
+        if (coverage >= 13 && (!best || score > best.score)) best = { profile, mirrored, x, y, w: pw, h: ph, score };
+      }
+    }
+  }
+  return best;
+}
+
+function handPixels(points, w, h) {
+  if (!points?.length) return null;
+  const mask = new Uint8Array(w * h);
+  const chains = [[0,1,2,3,4], [0,5,6,7,8], [0,9,10,11,12], [0,13,14,15,16], [0,17,18,19,20]];
+  for (const hand of points) {
+    if (!hand[17] || !hand[5]) continue;
+    const span = Math.hypot((hand[5].x - hand[17].x) * w, (hand[5].y - hand[17].y) * h);
+    const radius = Math.max(3, span * .115);
+    for (const chain of chains) for (let i = 1; i < chain.length; i++) {
+      const a = hand[chain[i - 1]], b = hand[chain[i]];
+      if (!a || !b) continue;
+      const ax = a.x * w, ay = a.y * h, dx = b.x * w - ax, dy = b.y * h - ay;
+      const length = dx * dx + dy * dy;
+      for (let y = Math.max(0, Math.floor(Math.min(ay, ay + dy) - radius)); y <= Math.min(h - 1, Math.ceil(Math.max(ay, ay + dy) + radius)); y++) {
+        for (let x = Math.max(0, Math.floor(Math.min(ax, ax + dx) - radius)); x <= Math.min(w - 1, Math.ceil(Math.max(ax, ax + dx) + radius)); x++) {
+          const t = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
+          if ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 < radius * radius) mask[y * w + x] = 1;
+        }
+      }
+    }
+  }
+  return mask;
+}
+
+function constrainProductMask(mask, data) {
+  const { pixels, w, h, region, product, handStencil } = data;
+  if (!product || !region) return mask;
+  const fitted = fitProductProfile(mask, data);
+  const top = Math.max(0, Math.floor(region.y - 1));
+  const bottom = Math.min(h, Math.ceil(region.y + region.h + 1));
+  const left = Math.max(0, Math.floor(region.x - 1));
+  const right = Math.min(w, Math.ceil(region.x + region.w + 1));
+  const clean = new Uint8Array(mask.length);
+  const caseShape = product.shape === 'case';
+  const neck = product.id && !caseShape && region.h > region.w * 1.5;
+  for (let y = top; y < bottom; y++) {
+    const row = y * w;
+    const v = (y + .5 - region.y) / region.h;
+    // The known narrow neck is a search guide. Pixels still need foreground support.
+    const shoulder = product.id === 'haneulbori' ? .26 : .37;
+    const neckInset = neck ? Math.max(0, Math.min(1, (shoulder - v) / (shoulder - .13))) * .16 : 0;
+    const line = fitted && profileRow(fitted.profile, (y - fitted.y) / fitted.h, fitted.mirrored);
+    if (fitted && !line && (y < fitted.y - 2 || y > fitted.y + fitted.h + 2)) continue;
+    const tolerance = Math.max(2, region.w * .062);
+    const lo = Math.max(left, line ? Math.floor(fitted.x + line[0] * fitted.w - tolerance) : Math.floor(left + region.w * neckInset));
+    const hi = Math.min(right, line ? Math.ceil(fitted.x + line[1] * fitted.w + tolerance) : Math.ceil(right - region.w * neckInset));
+    for (let x = lo; x < hi; x++) {
+      const p = (row + x) * 4;
+      const r = pixels[p], g = pixels[p + 1], b = pixels[p + 2];
+      const margin = Math.min(x - lo, hi - 1 - x) / region.w;
+      // The amber bottle has a dark glass base that the visual model sometimes drops.
+      // Admit only dark camera pixels inside its body, where connected to the glass above.
+      const base = product.id === 'vita500' && v > .86 && v < 1 && margin > .065 && r + g + b < 168 &&
+        y > top && (clean[row + x - w] || clean[row + x - w - 1] || clean[row + x - w + 1]);
+      if (!mask[row + x] && !base) continue;
+      const rim = margin < .22 || caseShape && (v < .16 || v > .84);
+      const skinAtEdge = rim && r > 85 && r > g * 1.075 && g > b * 1.035 &&
+        b > r * .49 && b < r * .91;
+      const nonCase = caseShape && rim && (Math.max(r, g, b) - Math.min(r, g, b) > 30 || r + g + b < 315);
+      if (skinAtEdge || nonCase || (handStencil?.[row + x] && rim && (r > g * 1.065 && r - b > 21))) continue;
+      clean[row + x] = 1;
+    }
+  }
+  const refined = clean.slice();
+  for (let y = Math.max(1, top); y < Math.min(h - 1, bottom); y++) {
+    for (let x = Math.max(1, left); x < Math.min(w - 1, right); x++) {
+      const p = y * w + x;
+      if (clean[p] && clean[p - 1] && clean[p + 1] && clean[p - w] && clean[p + w]) continue;
+      const neighbors = clean[p - w - 1] + clean[p - w] + clean[p - w + 1] + clean[p - 1] +
+        clean[p + 1] + clean[p + w - 1] + clean[p + w] + clean[p + w + 1];
+      if (neighbors <= 2) refined[p] = 0;
+      else if (neighbors >= 7 && mask[p] && !handStencil?.[p]) refined[p] = 1;
+    }
+  }
+  return refined;
+}
+
+function objectMask(mask, data, model) {
+  const { w, h, region, seed, visible, manualBox, directTouch, product } = data;
+  if (product) mask = constrainProductMask(mask, data);
   const { labels, components } = maskComponents(mask, w, h, seed);
   const expected = region || { x: 0, y: 0, w, h };
   const minimum = Math.max(45, region ? expected.w * expected.h * .018 : 85);
@@ -92,7 +228,7 @@ function objectMask(mask, { w, h, region, seed, visible, manualBox, directTouch 
   if (!main) return { reason: 'incomplete' };
   const { left: l, top: t, right: r, bottom: b } = main;
   const gap = Math.max(5, Math.min(r - l, b - t) * .10);
-  const parts = model ? components.filter(part => part === main || (part.count >= 10 &&
+  const parts = model && !product ? components.filter(part => part === main || (part.count >= 10 &&
     (intersection(part) > 0 || part.left >= l - gap && part.right <= r + gap || part.top >= t - gap && part.bottom <= b + gap) &&
     part.left <= r + gap && part.right >= l - gap && part.top <= b + gap && part.bottom >= t - gap)) : [main];
   const left = Math.min(...parts.map(part => part.left)), top = Math.min(...parts.map(part => part.top));
@@ -104,7 +240,9 @@ function objectMask(mask, { w, h, region, seed, visible, manualBox, directTouch 
   if (count > w * h * .69 || width < 6 || height < 6) return { reason: 'incomplete' };
   if (region) {
     const edgeSlack = manualBox ? .29 : .18;
-    if (width < region.w * (manualBox ? .64 : .80) || height < region.h * (manualBox ? .64 : .80) ||
+    const minimumWidth = product ? .69 : manualBox ? .64 : .80;
+    const minimumHeight = product?.id ? .88 : manualBox ? .64 : .80;
+    if (width < region.w * minimumWidth || height < region.h * minimumHeight ||
         left > region.x + region.w * edgeSlack || top > region.y + region.h * edgeSlack ||
         right < region.x + region.w * (1 - edgeSlack) || bottom < region.y + region.h * (1 - edgeSlack)) {
       return { reason: 'incomplete' };
@@ -116,7 +254,128 @@ function objectMask(mask, { w, h, region, seed, visible, manualBox, directTouch 
     const i = y * w + x;
     if (selected.has(labels[i])) mask[i] = 1;
   }
-  return { mask, left, top, width, height, count };
+  return { mask, left, top, width, height, count, product };
+}
+
+function colorDistance(r, g, b, swatch) {
+  return (r - swatch[0]) ** 2 + (g - swatch[1]) ** 2 + (b - swatch[2]) ** 2;
+}
+
+function nearestColor(r, g, b, palette) {
+  let best = 0, distance = Infinity;
+  for (let i = 0; i < palette.length; i++) {
+    const cost = colorDistance(r, g, b, palette[i]);
+    if (cost < distance) { distance = cost; best = i; }
+  }
+  return best;
+}
+
+function drawingPalette(pixels, w, result) {
+  const buckets = new Map();
+  for (let y = 0; y < result.height; y += 2) for (let x = 0; x < result.width; x += 2) {
+    const at = (result.top + y) * w + result.left + x;
+    if (!result.mask[at]) continue;
+    const p = 4 * at, r = pixels[p], g = pixels[p + 1], b = pixels[p + 2];
+    const key = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5);
+    const entry = buckets.get(key) || [0, 0, 0, 0];
+    entry[0] += r; entry[1] += g; entry[2] += b; entry[3]++;
+    buckets.set(key, entry);
+  }
+  const clusters = [...buckets.values()].sort((a, b) => b[3] - a[3])
+    .map(([r, g, b, n]) => ({ rgb: [r / n, g / n, b / n], n }));
+  if (!clusters.length) return [[236, 228, 216]];
+  const palette = [clusters[0].rgb];
+  const limit = result.product?.id === 'airpods-case' ? 5 : 9;
+  while (palette.length < limit && palette.length < clusters.length) {
+    let best, score = 0;
+    for (const cell of clusters) {
+      const distance = Math.min(...palette.map(swatch => colorDistance(...cell.rgb, swatch)));
+      const weight = distance * Math.sqrt(cell.n);
+      if (distance > 420 && weight > score) { best = cell; score = weight; }
+    }
+    if (!best) break;
+    palette.push(best.rgb);
+  }
+  for (let step = 0; step < 3; step++) {
+    const sum = palette.map(() => [0, 0, 0, 0]);
+    for (const { rgb, n } of clusters) {
+      const dest = sum[nearestColor(...rgb, palette)];
+      dest[0] += rgb[0] * n; dest[1] += rgb[1] * n; dest[2] += rgb[2] * n; dest[3] += n;
+    }
+    for (let i = 0; i < palette.length; i++) {
+      const [r, g, b, n] = sum[i];
+      if (n) palette[i] = [r / n, g / n, b / n];
+    }
+  }
+  return palette;
+}
+
+function drawingPaths(edges, stride, minimum) {
+  const seen = new Set();
+  const paths = [];
+  const follow = (start, first) => {
+    const path = [start];
+    let a = start, b = first;
+    while (b !== undefined) {
+      const key = a + ':' + b;
+      if (seen.has(key)) break;
+      seen.add(key);
+      path.push(b);
+      if (b === start) break;
+      a = b;
+      b = edges.get(a)?.find(next => !seen.has(a + ':' + next));
+    }
+    if (path.length < minimum) return;
+    const points = path.map(i => [i % stride, Math.floor(i / stride)]);
+    const smoothed = points.filter((_, i) => i % 2 === 0 || i === points.length - 1).map(([x, y], i) => {
+      const index = i * 2;
+      if (!index || index >= points.length - 2) return [x, y];
+      const before = points[index - 1], after = points[index + 1];
+      return [(x * 2 + before[0] + after[0]) / 4, (y * 2 + before[1] + after[1]) / 4];
+    });
+    paths.push(smoothed);
+  };
+  const incoming = new Set([...edges.values()].flat());
+  for (const [start, next] of edges) if (!incoming.has(start)) for (const end of next) follow(start, end);
+  for (const [start, next] of edges) for (const end of next) follow(start, end);
+  return paths.sort((a, b) => b.length - a.length);
+}
+
+function findCaseSeam(pixels, sourceWidth, left, top, width, height, contains) {
+  // A seam is added only if the camera has a continuous dark ridge within the case.
+  const luminance = (x, y) => {
+    const offset = ((top + y) * sourceWidth + left + x) * 4;
+    return (pixels[offset] + pixels[offset + 1] * 2 + pixels[offset + 2]) / 4;
+  };
+  const x0 = Math.round(width * .12), x1 = Math.round(width * .88);
+  const step = Math.max(2, Math.round(width / 56));
+  let best = null;
+  for (let slope = -.52; slope <= .52; slope += .024) {
+    for (let y0 = Math.round(height * .24); y0 < height * .62; y0 += 2) {
+      let strength = 0, hits = 0, usable = 0;
+      for (let x = x0; x <= x1; x += step) {
+        const y = Math.round(y0 + (x - width / 2) * slope);
+        if (y < 3 || y > height - 4 || !contains(x + 3, y + 1) || !contains(x + 3, y + 5)) continue;
+        usable++;
+        let contrast = 0;
+        for (let shift = -1; shift <= 1; shift++) {
+          const row = y + shift;
+          contrast = Math.max(contrast, Math.min(luminance(x, row - 2), luminance(x, row + 2)) - luminance(x, row));
+        }
+        if (contrast > 2.4) { hits++; strength += Math.min(14, contrast); }
+      }
+      if (usable < 16 || hits / usable < .54) continue;
+      const score = strength / usable + hits / usable * 5;
+      if (!best || score > best.score) best = { slope, y0, score };
+    }
+  }
+  if (!best || best.score < 6.1) return null;
+  const points = [];
+  for (let x = 2; x < width - 2; x += step) {
+    const y = Math.round(best.y0 + (x - width / 2) * best.slope);
+    if (contains(x + 3, y + 1) && contains(x + 3, y + 5)) points.push([x + 3, y + 3]);
+  }
+  return points.length >= 12 ? points : null;
 }
 
 function renderDrawing(pixels, w, result) {
@@ -124,65 +383,69 @@ function renderDrawing(pixels, w, result) {
   const width = result.width + pad * 2, height = result.height + pad * 2;
   const x0 = result.left - pad, y0 = result.top - pad;
   const fill = new Uint8ClampedArray(width * height * 4);
-  const edges = new Map();
-  const seen = new Set();
-  const samples = [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, 2]];
-  const paperColor = [250, 237, 226];
-  const has = (x, y) => x >= pad && y >= pad && x < width - pad && y < height - pad &&
-    result.mask[(y + y0) * w + x + x0];
+  const plane = new Int8Array(width * height).fill(-1);
+  const edges = new Map(), seams = new Map();
+  const palette = drawingPalette(pixels, w, result);
   const stride = width + 1;
-  const edge = (a, b) => {
-    const route = edges.get(a) || [];
+  const add = (map, a, b) => {
+    const route = map.get(a) || [];
     route.push(b);
-    edges.set(a, route);
+    map.set(a, route);
   };
+  const contains = (x, y) => x >= pad && x < width - pad && y >= pad && y < height - pad &&
+    result.mask[(y0 + y) * w + x0 + x];
   for (let y = pad; y < height - pad; y++) for (let x = pad; x < width - pad; x++) {
-    if (!has(x, y)) continue;
+    if (!contains(x, y)) continue;
+    const p = ((y0 + y) * w + x0 + x) * 4;
+    const original = [pixels[p], pixels[p + 1], pixels[p + 2]];
+    const average = original.map(value => value * 2);
+    let count = 2;
+    for (const [dx, dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      if (!contains(x + dx, y + dy)) continue;
+      const q = p + (dy * w + dx) * 4;
+      if (colorDistance(pixels[q], pixels[q + 1], pixels[q + 2], original) > 2500) continue;
+      for (let c = 0; c < 3; c++) average[c] += pixels[q + c];
+      count++;
+    }
+    plane[y * width + x] = nearestColor(average[0] / count, average[1] / count, average[2] / count, palette);
+  }
+  const colorAt = (x, y) => plane[y * width + x];
+  const edgeTone = [0, 0, 0];
+  let edgeCount = 0;
+  for (let y = pad; y < height - pad; y++) for (let x = pad; x < width - pad; x++) {
+    const index = colorAt(x, y);
+    if (index < 0) continue;
+    const neighbors = [colorAt(x, y - 1), colorAt(x + 1, y), colorAt(x, y + 1), colorAt(x - 1, y)];
+    const majority = neighbors.find(value => value >= 0 && neighbors.filter(other => other === value).length >= 3);
+    const swatch = palette[majority ?? index];
     const dst = (y * width + x) * 4;
-    const src = ((y + y0) * w + x + x0) * 4;
-    const hash = ((x * 73856093 ^ y * 19349663) >>> 0) % 101;
-    const grain = (hash / 100 - .5) * 23 + Math.sin(x * .75 + y * 1.68 + Math.sin(y * .34)) * 7;
-    let red = pixels[src], green = pixels[src + 1], blue = pixels[src + 2], count = 1;
-    for (const [dx, dy] of samples) {
-      if (!has(x + dx, y + dy)) continue;
-      const sample = src + (dy * w + dx) * 4;
-      const difference = Math.abs(pixels[src] - pixels[sample]) + Math.abs(pixels[src + 1] - pixels[sample + 1]) +
-        Math.abs(pixels[src + 2] - pixels[sample + 2]);
-      if (difference < 105) {
-        red += pixels[sample]; green += pixels[sample + 1]; blue += pixels[sample + 2]; count++;
-      }
-    }
-    const paper = hash > 91 ? .22 : .07;
-    const color = [red, green, blue];
-    for (let c = 0; c < 3; c++) {
-      fill[dst + c] = Math.round(color[c] / (count * 23)) * 23 * (.86 - paper) + paperColor[c] * (.14 + paper) + grain;
-    }
+    const grain = Math.sin(x * 1.17 + y * 1.93) * 1.15 + (((x * 73856093 ^ y * 19349663) >>> 0) % 9 - 4) * .22;
+    const paper = [249, 245, 236];
+    for (let c = 0; c < 3; c++) fill[dst + c] = swatch[c] * .95 + paper[c] * .05 + grain;
     fill[dst + 3] = 255;
     const a = y * stride + x;
-    if (!has(x, y - 1)) edge(a, a + 1);
-    if (!has(x + 1, y)) edge(a + 1, a + stride + 1);
-    if (!has(x, y + 1)) edge(a + stride + 1, a + stride);
-    if (!has(x - 1, y)) edge(a + stride, a);
-  }
-  const contours = [];
-  for (const [start, next] of edges) for (const first of next) {
-    if (seen.has(start * (stride * (height + 1)) + first)) continue;
-    const points = [start];
-    let a = start, b = first;
-    while (b !== undefined) {
-      const key = a * (stride * (height + 1)) + b;
-      if (seen.has(key)) break;
-      seen.add(key);
-      points.push(b);
-      if (b === start) break;
-      a = b;
-      b = edges.get(a)?.find(target => !seen.has(a * (stride * (height + 1)) + target));
+    if (neighbors[0] < 0) add(edges, a, a + 1);
+    if (neighbors[1] < 0) add(edges, a + 1, a + stride + 1);
+    if (neighbors[2] < 0) add(edges, a + stride + 1, a + stride);
+    if (neighbors[3] < 0) add(edges, a + stride, a);
+    if (neighbors.some(value => value < 0)) {
+      edgeCount++;
+      for (let c = 0; c < 3; c++) edgeTone[c] += swatch[c];
     }
-    if (points.length > 9) contours.push(points.filter((_, i) => i % 2 === 0 || i === points.length - 1)
-      .map(i => [i % stride, Math.floor(i / stride)]));
+    const major = other => other >= 0 && other !== index && colorDistance(...palette[index], palette[other]) >
+      (result.product?.id === 'airpods-case' ? 380 : 1700);
+    if (major(neighbors[1])) add(seams, a + 1, a + stride + 1);
+    if (major(neighbors[2])) add(seams, a + stride, a + stride + 1);
   }
-  contours.sort((a, b) => b.length - a.length);
-  return { fill, contours, width, height, x: x0, y: y0 };
+  const outline = edgeTone.map(value => Math.round(32 + (value / Math.max(1, edgeCount)) * .34));
+  const ink = 'rgb(' + outline.join(',') + ')';
+  const contours = drawingPaths(edges, stride, 9);
+  const interior = drawingPaths(seams, stride, Math.max(9, Math.min(width, height) * .13)).slice(0, 32);
+  if (result.product?.id === 'airpods-case') {
+    const seam = findCaseSeam(pixels, w, result.left, result.top, result.width, result.height, contains);
+    if (seam) interior.unshift(seam);
+  }
+  return { fill, contours, interior, ink, width, height, x: x0, y: y0 };
 }
 
 let segmenterPromise;
@@ -288,11 +551,12 @@ async function segmentFrame(data, reportFallback) {
     return { reason: 'clipped' };
   }
   const loading = loadObjectSegmenter();
+  data.handStencil = handPixels(data.handPoints, w, h);
   const local = preferWholeMask(objectMask(pixelForeground(pixels, w, h, region, 43), data, false),
     objectMask(pixelForeground(pixels, w, h, region, 25), data, false));
-  if (!segmenterReady) reportFallback(local);
+  if (!segmenterReady && !data.product?.id) reportFallback(local);
   const segmenter = await loading;
-  if (!segmenter) return local;
+  if (!segmenter) return data.product?.id ? { reason: 'incomplete' } : local;
   try {
     const canvas = new OffscreenCanvas(w, h);
     canvas.getContext('2d').putImageData(new ImageData(pixels, w, h), 0, 0);
@@ -325,12 +589,12 @@ async function segmentFrame(data, reportFallback) {
         previous = secondary;
       }
     }
-    const tip = extendedTip(model, region, w, h);
+    const tip = data.product ? null : extendedTip(model, region, w, h);
     if (tip) model = preferWholeMask(model, modelMask(segmenter, canvas, data, tip), true);
     if (model.reason === 'clipped') return model;
-    return preferWholeMask(model, local);
+    return data.product?.id ? model : preferWholeMask(model, local);
   } catch {
-    return local;
+    return data.product?.id ? { reason: 'incomplete' } : local;
   }
 }
 

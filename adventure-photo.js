@@ -60,12 +60,6 @@ class AdventurePhoto {
     context.drawImage(video, x, y, w, h);
     context.restore();
 
-    const sticker = ar.realityDrawing?.sprite;
-    if (sticker?.complete && sticker.naturalWidth) {
-      const bounds = sticker.getBoundingClientRect();
-      context.drawImage(sticker, bounds.left, bounds.top, bounds.width, bounds.height);
-    }
-
     const subject = ar.characterMesh?.canvas || ar.characterImg;
     const subjectPose = this.pose(subject, ar.arStage);
     if (!subjectPose) throw new Error('The character is not visible');

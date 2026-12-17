@@ -352,36 +352,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #5240aa; outline-offs
   #dodi-gallery[data-mode="gallery"] #dodi-gallery-drawings { --gallery-columns: 2; }
 }
 
-#reality-drawing, #reality-selection { position: absolute; inset: 0; width: 100%; height: 100%; }
-#reality-drawing { z-index: 28; pointer-events: none; }
-#reality-selection { z-index: 42; pointer-events: auto; touch-action: none; cursor: crosshair; }
-#reality-drawing[hidden], #reality-selection[hidden], #reality-selection-box[hidden],
-#ar-view #btn-reality-drawing[hidden] { display: none; }
-.reality-selection-tools {
-  position: absolute; inset: 22% auto auto 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 9px; width: min(92%, 435px);
-  padding: 8px 13px; background: #fff9eb; color: #34234c;
-  border: 1px solid #a891b9; border-radius: 14px; font-size: 14px;
-}
-.reality-selection-tools p { flex: 1; margin: 0; }
-#reality-selection-box {
-  position: absolute; border: 2px dashed #fff5e5; border-radius: 8px;
-  outline: 1px solid #5f417d; background: #e6d7f219; pointer-events: none;
-}
-#ar-view #btn-reality-drawing {
-  position: absolute; z-index: 54; left: max(14px, env(safe-area-inset-left));
-  bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 92px); min-height: 48px;
-  padding: 8px 13px; background: #fff0c9; border-color: #bba36e;
-  flex-direction: row; gap: 8px; font-size: 15px; white-space: nowrap;
-}
-#ar-view #btn-reality-drawing:disabled { opacity: .72; cursor: default; }
-#ar-view #btn-reality-drawing[aria-expanded="true"] { outline: 2px solid #846b38; outline-offset: 2px; }
-.reality-sticker {
-  position: absolute; z-index: 28; height: auto; transform: translate(-50%, -50%);
-  filter: drop-shadow(0 4px 5px #4a303e50); pointer-events: none;
-}
-.reality-sticker[role="button"] { pointer-events: auto; cursor: pointer; }
-.reality-sticker:focus-visible, #ar-view .reality-description:focus-visible {
+#ar-view .reality-description:focus-visible {
   outline: 2px solid #674f86; outline-offset: 4px;
 }
 #ar-view .reality-description {
@@ -394,11 +365,5 @@ button:focus-visible, a:focus-visible { outline: 3px solid #5240aa; outline-offs
 #ar-view .reality-description::after { left: var(--reality-tail, 50%); border-top-color: #fff9eb; }
 #ar-view .reality-description.tail-up::after {
   top: -8px; bottom: auto; border-width: 0 8px 8px; border-bottom-color: #fff9eb;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .character-body-wrapper.is-studying-sticker:not(.rig-active):not(.rig-preparing) {
-    animation: reality-study 680ms ease-in-out both;
-  }
-  @keyframes reality-study { 37% { rotate: 4deg; } 72% { rotate: -2deg; } }
 }
 .drawing-space-actor[data-motion="rest"] .drawing-space-art { translate: 0 4px; }

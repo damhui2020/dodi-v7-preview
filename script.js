@@ -1205,7 +1205,7 @@ class ARSimulator {
 
     this.arView.addEventListener('pointerdown', event => {
       this.requestOrientationPermissionOnce();
-      if (event.target.closest('button, #ar-pip-window, #reality-selection')) return;
+      if (event.target.closest('button, #ar-pip-window')) return;
       if (this.isSpawning && this.spawnTiming && sceneContains(this.spawnTiming.surface, event.clientX, event.clientY)) {
         this.spawnTiming.blocked++;
         return;
@@ -1555,7 +1555,7 @@ class ARSimulator {
   }
 
   async startCamera(facingMode = 'environment', mainOnly = false) {
-    this.realityDrawing?.reset();
+    this.realityObservation?.finish();
     const generation = ++this.cameraGeneration;
     this.cameraOpening = generation;
     this.cameraReady = false;
@@ -1621,7 +1621,6 @@ class ARSimulator {
       this.cameraFeed.style.transform = isRear
         ? 'none'
         : 'scaleX(-1)';
-      if (isRear) this.realityDrawing?.warm();
 
       showToast(isRear
         ? '📷 실제 후면 카메라가 켜졌어요! 주변 공간을 비춰보세요.'
@@ -1651,7 +1650,8 @@ class ARSimulator {
       if (generation !== this.cameraGeneration || !this.cameraReady || !this.useCamera) return;
       const seek = this.mode === 'HINT_SEARCHING';
       const focus = seek || this.isSpawning ? this.hintId :
-        this.touchMove?.targetId ?? this.carriedObject.lock?.sourceId ?? this.sceneVisit ?? this.observedObject ??
+        this.touchMove?.targetId ?? this.realityObservation?.target?.id ?? this.carriedObject.lock?.sourceId ??
+        this.sceneVisit ?? this.observedObject ??
         this.followedObject?.id ?? this.revealFit?.id;
       this.scene.sample(this.cameraFeed, performance.now(), focus, this.objectHands, seek || this.isSpawning, this.isHandProcessing);
       this.sceneSampleTimer = setTimeout(sample, 28);
@@ -1761,7 +1761,7 @@ class ARSimulator {
   }
 
   fallbackToVirtualRoom() {
-    this.realityDrawing?.reset();
+    this.realityObservation?.finish();
     this.cameraGeneration++;
     this.cameraReady = false;
     this.useCamera = false;
@@ -1795,7 +1795,7 @@ class ARSimulator {
   }
 
   openARWithHint(imageDataUrl, drawingType = 'object', shapeMetrics = null, posePromise = null, onDiscover = null) {
-    this.realityDrawing?.reset();
+    this.realityObservation?.finish();
     this.enableObjectSpeech();
     this.mode = 'HINT_SEARCHING';
     this.isSpawning = false;
@@ -2123,7 +2123,7 @@ class ARSimulator {
 
     // 은은한 발견 사운드 (폭발 이펙트 없이 잔잔한 울림)
     sfx.playMaterializeAura(() => { timing.audioAt = performance.now(); });
-    this.realityDrawing?.discover(surface, target);
+    this.realityObservation?.discover(target);
 
     const startPeelAnimation = () => {
       if (!this.isSpawning || this.mode !== 'CHARACTER_ACTIVE') return;
@@ -2203,8 +2203,6 @@ class ARSimulator {
         peelCanvas.style.display = 'block';
 
         if (p === 0) {
-          // The first peel frame is committed. Queue the object scan alongside the next frame.
-          this.realityDrawing?.prepareDuringPeel();
           this.peelAnimId = requestAnimationFrame(renderFrame);
           return;
         }
@@ -2238,7 +2236,6 @@ class ARSimulator {
           onDiscover?.();
           this.finishCharacterAppearance();
           this.updateCharacterTransform();
-          this.realityDrawing?.reveal();
           void this.characterEl.offsetHeight;
           this.characterEl.style.transition = 'filter 0.3s';
         }
@@ -2380,7 +2377,7 @@ class ARSimulator {
   }
 
   closeAR() {
-    this.realityDrawing?.reset();
+    this.realityObservation?.finish();
     this.cameraGeneration++;
     this.cameraReady = false;
     this.scene.reset();
@@ -2531,7 +2528,7 @@ class ARSimulator {
     clearInterval(this.autoBehaviorTimer);
     this.autoBehaviorTimer = setInterval(() => {
       if (this.mode !== 'CHARACTER_ACTIVE' || this.isSpawning || this.isDragging || this.touchMove ||
-          this.realityDrawing?.observation?.busy) return;
+          this.realityObservation?.busy) return;
       if (Date.now() < this.gestureCooldownUntil + 1200) return;
       if (this.ground || this.sceneVisit || this.observeUntil || this.objectUtterance || this.carriedFollow ||
           (this.useCamera && this.waitingForTrackedObject)) return;
@@ -3053,7 +3050,6 @@ class ARSimulator {
       }
       return [{ ...track, tracked, box, placement, flowPlacement, foreground, held: now < track.heldUntil }];
     });
-    this.realityDrawing?.refresh();
     this.sceneObjects = projected.filter(item => item.label !== 'person' && item.box.w >= 8 && item.box.h >= 8);
     this.updatePersonDistance(projected.find(item => item.label === 'person' && item.box.w >= 8 && item.box.h >= 8), now);
     if (this.mode !== 'HINT_SEARCHING') return;
@@ -3178,7 +3174,7 @@ class ARSimulator {
   }
 
   interruptSceneVisit(keepCarried = false, keepMotion = false) {
-    this.realityDrawing?.observation?.finish();
+    this.realityObservation?.finish();
     if (this.sceneVisit != null || this.observeUntil || this.carriedFollow) {
       if (!keepMotion) this.stopMotion();
       this.charVel.x = this.charVel.y = 0;
@@ -3205,14 +3201,14 @@ class ARSimulator {
     this.nextSceneVisit = performance.now() + 1400;
   }
 
-  touchObjectBox(item, view, now) {
+  touchObjectBox(item, view, now, mirrored = false) {
     if (!item) return null;
     const flow = item.flow;
     const liveFlow = flow && now - flow.seen <= 115 && now - flow.sourceTime <= 740 &&
       flow.sourceTime >= item.seen - 140;
     if (!liveFlow && !this.isCurrentPlacement(item.placement, now)) return null;
     const box = liveFlow
-      ? sceneIntersect(sceneProjectToView(this.spatialView, flow.rect, false), view)
+      ? sceneIntersect(sceneProjectToView(this.spatialView, flow.rect, mirrored), view)
       : item.box;
     return box.w >= 8 && box.h >= 8 ? box : null;
   }
@@ -3258,6 +3254,11 @@ class ARSimulator {
           this.bodyWrapper.classList.contains('is-walking'))) this.stopMotion();
       this.carriedFollow = null;
       this.leaveGround();
+    }
+    if (selection && this.realityObservation?.target?.id !== selection.item.id) {
+      this.realityObservation?.discover(selection.item);
+    } else if (!selection) {
+      this.realityObservation?.finish();
     }
     this.charVel.x = this.charVel.y = 0;
     const scale = this.renderScale ?? this.charScale;
@@ -3536,8 +3537,7 @@ class ARSimulator {
     if (!view?.w || !view.h) return;
     const position = this.ground ? { x: this.ground.x, y: this.ground.y } :
       { x: this.charPos.x + this.deviceParallax.x, y: this.charPos.y + this.deviceParallax.y };
-    const drawingId = this.realityDrawing?.request?.id;
-    const items = this.sceneObjects.filter(item => item.id !== drawingId && item.label !== SCENE_GENERIC_OBJECT &&
+    const items = this.sceneObjects.filter(item => item.label !== SCENE_GENERIC_OBJECT &&
       arExploreScore(item) >= AR_EXPLORATION_MIN_SCORE && this.isCurrentPlacement(item.placement, now) &&
       item.placement.box.w > 12 && item.placement.box.h > 12).map(item => ({
         ...item, box: item.placement.box
@@ -3986,25 +3986,33 @@ class ARSimulator {
   }
 
   describeSceneObject(target, exactOnly = false) {
-    if (this.realityDrawing?.request?.id === target.id) return;
+    if (this.describedObjects.has(target.id)) return;
+    const product = observedProduct(target, performance.now());
     const [label, description] = AR_EXPLORATION_LABELS[target.label] || SCENE_ITEMS[target.label] || [];
     const confidence = arExploreScore(target);
     const exact = AR_CARRIED_LABELS[target.label] || description;
-    if (this.describedObjects.has(target.id) || exactOnly && (!exact || confidence < .76 || target.hits < 3)) return;
+    if (!product && exactOnly && (!exact || confidence < .76 || target.hits < 3)) return;
     this.cancelObjectSpeech();
     this.describedObjects.add(target.id);
-    const text = exactOnly ? exact : !label ? '여기에 물체가 있네! 어떤 모양인지 같이 살펴볼까?' :
+    const text = product?.speech || (exactOnly ? exact : !label ? '여기에 물체가 있네! 어떤 모양인지 같이 살펴볼까?' :
       confidence >= 0.76 && target.hits >= 3 ? description :
-        label + '처럼 보여. 어떤 모양인지 같이 살펴볼까?';
+        label + '처럼 보여. 어떤 모양인지 같이 살펴볼까?');
     this.objectSpeechText = text;
     this.showCharacterSpeech(text, 6500);
-    const voice = this.speechEnabled && this.getObjectVoice();
-    if (!voice) return;
+    this.speakObjectText(text);
+  }
+
+  speakObjectText(text) {
+    const synthesis = window.speechSynthesis;
+    if (!this.speechEnabled || !synthesis) return;
+    const voice = this.getObjectVoice();
+    // Safari may have an empty voice list even after a tap. Let it resolve ko-KR in that case.
+    if (!voice && synthesis.getVoices().length) return;
     const utterance = new SpeechSynthesisUtterance(text);
     this.objectUtterance = utterance;
     clearTimeout(this.objectSpeechTimer);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang || 'ko-KR';
     utterance.rate = 0.90;
     utterance.onstart = () => {
       if (this.objectUtterance === utterance) this.characterEl.classList.add('is-describing');
@@ -4018,7 +4026,13 @@ class ARSimulator {
     this.objectSpeechTimer = setTimeout(() => {
       if (this.objectUtterance === utterance) this.cancelObjectSpeech();
     }, 9000);
-    window.speechSynthesis.speak(utterance);
+    try {
+      synthesis.speak(utterance);
+    } catch {
+      this.cancelObjectSpeech();
+      return;
+    }
+    return utterance;
   }
 
   updateCharacterTransform() {
@@ -4124,7 +4138,8 @@ class ARSimulator {
     const actor = this.ground;
     const fit = this.revealFit;
     const target = fit || this.visibleHint;
-    const selectedId = this.touchMove?.targetId ?? this.sceneVisit ?? this.observedObject ?? this.objectExploration.point?.id ??
+    const selectedId = this.touchMove?.targetId ?? this.realityObservation?.target?.id ??
+      this.sceneVisit ?? this.observedObject ?? this.objectExploration.point?.id ??
       this.objectExploration.auto?.id;
     const selected = this.sceneObjects.find(item => item.id === selectedId) ||
       (selectedId != null && this.scenePerson?.id === selectedId ? this.scenePerson : null);
@@ -4170,7 +4185,7 @@ class ARSimulator {
     const ms = value => Number.isFinite(value) ? Math.round(value) + ' ms' : '—';
     const sinceStart = value => ms(value - this.scene.startedAt);
     const touch = this.lastTouchMove;
-    const moveMode = this.touchMove ? '터치 이동' : this.carriedFollow ? '손 추적' :
+    const moveMode = this.touchMove ? '터치 이동' : this.realityObservation?.busy ? '사물 관찰' : this.carriedFollow ? '손 추적' :
       this.sceneVisit != null ? '사물 추적' : '대기';
     this.arDebug.textContent = [
       `Camera ${this.cameraFeed.videoWidth || '–'}×${this.cameraFeed.videoHeight || '–'} / ${fmt(this.scene.cameraFps)} FPS / view ${fmt(this.cameraViewport?.w)}×${fmt(this.cameraViewport?.h)}`,
@@ -4248,7 +4263,7 @@ class ARSimulator {
 
       // 2. 캐릭터 바운스 & 관성 물리 연산 (스폰 진행 중에는 위치 변경 차단)
       if (!this.isDragging && !this.isSpawning && this.mode === 'CHARACTER_ACTIVE' && this.characterEl.style.display !== 'none') {
-        if (!this.updateTouchMove(now, elapsed) && !this.realityDrawing?.observation?.update(now, elapsed) &&
+        if (!this.updateTouchMove(now, elapsed) && !this.realityObservation?.update(now, elapsed) &&
             !this.updateCarriedFollow(now, elapsed)) {
           if (!(this.waitingForTrackedObject && this.carriedObject.lost)) this.groundAtCurrentFeet(now);
           this.projectGround();
@@ -4996,7 +5011,8 @@ document.addEventListener('DOMContentLoaded', () => {
       Promise.resolve({ pose: record.pose, state: record.poseState }));
   };
   const collection = new DrawingSpace(openSavedCharacter);
-  ar.realityDrawing = new RealityDrawing(ar, (dataUrl, label) => collection.discoverObject(dataUrl, label));
+  ar.realityObservation = new RealityObservation(ar);
+  installExhibitionDrawing(ar, collection.store);
   const book = new AdventureBook(document.getElementById('adventure-book'), collection.store);
   ar.adventureBook = book;
   if (diaryParent) {
