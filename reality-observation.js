@@ -163,7 +163,7 @@ class RealityObservation {
       if (this.target === target && !target.product && (!controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError')) {
         target.offline = true;
         this.nextVision = performance.now() + 6000;
-        this.notice('AI 서버에 연결하지 못했어요. 기기에서 확인한 사물만 설명할게요.');
+        this.notice('이건 무슨 물건일까? 조금 더 가까이 비춰볼까?');
       }
     }).finally(() => {
       clearTimeout(timer);
@@ -290,8 +290,8 @@ class RealityObservation {
     ar.visitedObjects.add(target.id);
     this.spoken.set(kind, now);
     if (duplicate) return;
-    this.speak(now, text || (target.offline ? 'AI 연결이 없어 이 물건은 아직 잘 모르겠어.' :
-      '어떤 물건인지 확실하지 않아. 같이 살펴볼까?'), besideObject, Boolean(text));
+    this.speak(now, text || (target.offline ? '이건 무슨 물건일까? 네 생각은 어때?' :
+      '이건 뭐라고 생각해?'), besideObject, Boolean(text));
   }
 
   stopWalking() {
